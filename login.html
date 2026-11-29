@@ -34,6 +34,36 @@
 <p id="roleDescription"></p>
 <div class="buttons"><a id="adminLink" class="action" href="/#staff-admin" hidden>فتح لوحة إدارة الموقع</a><button id="logout" type="button" class="alt">تسجيل الخروج</button></div>
 </section>
+<section id="sponsorshipCases" hidden>
+<h2>تسجيل وأرشيف الكفالات</h2>
+<p id="caseStatus" class="status" role="status"></p>
+<form id="caseEntry" autocomplete="off">
+<label>البرنامج<select name="kind"><option>أبناء المفقودين</option><option>الأيتام</option></select></label>
+<label>اسم الطفل الرباعي<input name="childName" required maxlength="160"></label>
+<label>رقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" required maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
+<label>تاريخ الميلاد التقريبي<input name="birthDate" type="date"></label>
+<label>الجنس<select name="gender"><option value="">اختر</option><option>أنثى</option><option>ذكر</option></select></label>
+<label>الحالة الاجتماعية<input name="livingWith" maxlength="120"></label>
+<label>اسم الأب<input name="fatherName" maxlength="160"></label>
+<label>رقم هوية الأب<input name="fatherIdentity" dir="ltr" inputmode="numeric" maxlength="9"></label>
+<label>تاريخ فقدان الأب<input name="missingDate" type="date"></label>
+<label>ظروف الفقدان<input name="missingCircumstances" maxlength="160"></label>
+<label>اسم الأم<input name="motherName" maxlength="160"></label>
+<label>رقم هوية الأم<input name="motherIdentity" dir="ltr" inputmode="numeric" maxlength="9"></label>
+<label>اسم الحاضن<input name="guardianName" maxlength="160"></label>
+<label>رقم هوية الحاضن<input name="guardianIdentity" dir="ltr" inputmode="numeric" maxlength="9"></label>
+<label>صلة القرابة<input name="guardianRelationship" maxlength="120"></label>
+<label>رقم التواصل<input name="phone" type="tel" dir="ltr" maxlength="30"></label>
+<label>معلومات إضافية<textarea name="notes" maxlength="2000" rows="3"></textarea></label>
+<button>حفظ الطلب</button>
+</form>
+<h3>السجل المشترك</h3>
+<form id="caseSearch" autocomplete="off">
+<label>البحث برقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
+<button class="alt">بحث أو تحديث السجل</button>
+</form>
+<ul id="caseRecords"></ul>
+</section>
 <section id="accounts" hidden>
 <h2>اعتماد حسابات الفريق</h2>
 <p>أضف البريد وحدد الدور. بعد اعتماد البريد، يفعّل صاحبه الحساب من صفحة الدخول.</p>

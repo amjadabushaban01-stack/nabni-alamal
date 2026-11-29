@@ -67,8 +67,12 @@ async function listGrants(){
   q('grants').replaceChildren(...rows);
 }
 async function route(){
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
+  q('caseEntry').reset();
+  q('caseSearch').reset();
+  q('caseRecords').replaceChildren();
+  q('caseStatus').textContent='';
   if(!session){
     if(embeddedChat){
       q('embeddedMessage').textContent='سجّل الدخول بحساب المدير أو المطوّر لفتح المحادثة.';
@@ -90,6 +94,10 @@ async function route(){
   q('signedIn').hidden=false;
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
+  if(role==='admin'||role==='caseworker'){
+    q('sponsorshipCases').hidden=false;
+    listCases().catch(showCaseError);
+  }
   if(role==='admin'){
     q('accounts').hidden=false;
     q('adminLink').hidden=false;
@@ -104,6 +112,64 @@ async function route(){
     if(location.hash==='#development-chat') q('development-chat').scrollIntoView();
   }
 }
+const casePath='/rest/v1/hope_cases';
+const caseStates={pending:'قيد المراجعة',approved:'معتمد',rejected:'مرفوض',archived:'مؤرشف'};
+function normalizeDigits(value){
+  return value.trim().replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)%16));
+}
+function showCaseError(error){
+  q('caseStatus').textContent=error.code==='23505'
+    ?'يوجد طلب مسجّل مسبقًا بهذا الرقم. ابحث عنه في السجل.'
+    :'تعذّر تنفيذ الطلب. تحقّق من الاتصال والصلاحيات وحاول مجددًا.';
+}
+async function listCases(identity=''){
+  const query=new URLSearchParams({select:'id,created_at,kind,status,data->>childName',order:'created_at.desc',limit:'30'});
+  if(identity) query.set('identity','eq.'+identity);
+  const rows=await secured(casePath+'?'+query);
+  if(q('sponsorshipCases').hidden) return;
+  const entries=rows.map(row=>{
+    const item=document.createElement('li');
+    const date=new Date(row.created_at).toLocaleDateString('ar-PS',{timeZone:'Asia/Gaza'});
+    item.textContent=[row.childName||'طلب كفالة',row.kind,caseStates[row.status],date,row.id].join(' · ');
+    return item;
+  });
+  if(entries.length===0){
+    const empty=document.createElement('li');
+    empty.textContent='لا توجد طلبات مطابقة.';
+    entries.push(empty);
+  }
+  q('caseRecords').replaceChildren(...entries);
+}
+function bindCaseForm(id,submit){
+  const form=q(id);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button');
+    button.disabled=true;
+    q('caseStatus').textContent='';
+    try {await submit(Object.fromEntries(new FormData(form)),form);}
+    catch(error){showCaseError(error);}
+    finally {button.disabled=false;}
+  });
+}
+bindCaseForm('caseEntry',async ({kind,identity,...fields},form)=>{
+  const data=Object.fromEntries(Object.entries(fields).map(([name,value])=>[name,value.trim()]).filter(([,value])=>value));
+  if(!data.childName){
+    q('caseStatus').textContent='أدخل اسم الطفل.';
+    return;
+  }
+  for(const key of ['fatherIdentity','motherIdentity','guardianIdentity','phone']){
+    if(data[key]) data[key]=normalizeDigits(data[key]);
+  }
+  const [record]=await secured(casePath+'?select=id',{
+    method:'POST',preferences:'return=representation',body:{kind,identity:normalizeDigits(identity),data}
+  });
+  form.reset();
+  q('caseStatus').textContent='تم حفظ الطلب. رقم المرجع '+record.id;
+  try {await listCases(normalizeDigits(identity));}
+  catch {q('caseStatus').textContent+=' تعذّر تحديث السجل.';}
+});
+bindCaseForm('caseSearch',({identity})=>listCases(normalizeDigits(identity)));
 bind('loginForm',async data=>{
   const value=data.identity.trim();
   const identity=value.includes('@')?{email:value.toLowerCase()}:{phone:value};
