@@ -28,8 +28,8 @@ function saveSession(value){
 async function call(path,{method='GET',body,token,preferences}={}){
   const response=await fetch(supabaseUrl+path,{method,headers:{
     apikey:publishableKey,...(token?{Authorization:'Bearer '+token}:{}),
-    ...(body?{'Content-Type':'application/json'}:{}),...(preferences?{Prefer:preferences}:{})
-  },body:body?JSON.stringify(body):undefined});
+    ...(body?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{}),...(preferences?{Prefer:preferences}:{})
+  },body:body instanceof Blob?body:body?JSON.stringify(body):undefined});
   const data=response.status===204?null:await response.json();
   if(!response.ok) throw Object.assign(Error('تعذّر تنفيذ الطلب.'),{status:response.status,code:data?.error_code||data?.code||data?.error});
   return data;
@@ -72,6 +72,7 @@ async function route(){
   q('caseEntry').reset();
   q('caseSearch').reset();
   q('caseRecords').replaceChildren();
+  clearCaseProfile();
   q('caseStatus').textContent='';
   if(!session){
     if(embeddedChat){
@@ -95,6 +96,7 @@ async function route(){
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
   if(role==='admin'||role==='caseworker'){
+    caseCanEdit=role==='admin';
     q('sponsorshipCases').hidden=false;
     listCases().catch(showCaseError);
   }
@@ -113,6 +115,52 @@ async function route(){
   }
 }
 const casePath='/rest/v1/hope_cases';
+const portraitPath='/storage/v1/object';
+const photoContentTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+const profileLabels=Object.fromEntries(Array.from(q('caseEntry').elements)
+  .filter(field=>field.name&&field.labels?.length)
+  .map(field=>[field.name,field.labels[0].firstChild.textContent.trim()]));
+let activeCase;
+let caseCanEdit=false;
+function clearCaseProfile(){
+  activeCase=undefined;
+  q('caseProfile').hidden=true;
+  q('casePhotoForm').reset();
+  q('casePhotoForm').hidden=true;
+  q('casePortrait').hidden=true;
+  q('casePortrait').removeAttribute('src');
+  q('caseProfileFields').replaceChildren();
+}
+async function showCaseProfile(id){
+  clearCaseProfile();
+  const profile=q('caseProfile');
+  profile.dataset.requestedCase=id;
+  const [record]=await secured(casePath+'?id=eq.'+id+'&select=id,kind,identity,status,data,photo_path');
+  if(!record||q('sponsorshipCases').hidden||profile.dataset.requestedCase!==id) return;
+  activeCase=record.id;
+  q('caseProfileName').textContent=record.data.childName||'ملف الكفالة';
+  q('caseProfileMeta').textContent=[record.kind,caseStates[record.status],record.id].join(' · ');
+  const fields={identity:record.identity,...record.data};
+  for(const [key,label] of Object.entries(profileLabels)){
+    if(key==='kind'||key==='childName'||!fields[key]) continue;
+    const title=document.createElement('dt');
+    title.textContent=label;
+    const value=document.createElement('dd');
+    value.textContent=fields[key];
+    q('caseProfileFields').append(title,value);
+  }
+  profile.hidden=false;
+  q('casePhotoForm').hidden=!caseCanEdit||Boolean(record.photo_path);
+  q('caseProfileName').focus();
+  if(record.photo_path){
+    const signed=await secured(portraitPath+'/sign/hope-private/'+record.photo_path,{
+      method:'POST',body:{expiresIn:60}
+    });
+    if(activeCase!==id) return;
+    q('casePortrait').src=supabaseUrl+'/storage/v1'+signed.signedURL;
+    q('casePortrait').hidden=false;
+  }
+}
 const caseStates={pending:'قيد المراجعة',approved:'معتمد',rejected:'مرفوض',archived:'مؤرشف'};
 function normalizeDigits(value){
   return value.trim().replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)%16));
@@ -130,7 +178,12 @@ async function listCases(identity=''){
   const entries=rows.map(row=>{
     const item=document.createElement('li');
     const date=new Date(row.created_at).toLocaleDateString('ar-PS',{timeZone:'Asia/Gaza'});
-    item.textContent=[row.childName||'طلب كفالة',row.kind,caseStates[row.status],date,row.id].join(' · ');
+    const open=document.createElement('button');
+    open.className='alt';
+    open.type='button';
+    open.textContent=row.childName||'ملف الكفالة';
+    open.onclick=()=>showCaseProfile(row.id).catch(showCaseError);
+    item.append(open,' '+[row.kind,caseStates[row.status],date].join(' · '));
     return item;
   });
   if(entries.length===0){
@@ -170,6 +223,22 @@ bindCaseForm('caseEntry',async ({kind,identity,...fields},form)=>{
   catch {q('caseStatus').textContent+=' تعذّر تحديث السجل.';}
 });
 bindCaseForm('caseSearch',({identity})=>listCases(normalizeDigits(identity)));
+bindCaseForm('casePhotoForm',async ({portrait})=>{
+  const id=activeCase;
+  if(!id||!session?.user?.id||!caseCanEdit) return;
+  if(!photoContentTypes[portrait.type]||portrait.size===0||portrait.size>5*1024*1024){
+    q('caseStatus').textContent='اختر صورة JPEG أو PNG أو WebP لا يتجاوز حجمها 5 ميغابايت.';
+    return;
+  }
+  const path=session.user.id+'/'+id+'/'+crypto.randomUUID()+'.'+photoContentTypes[portrait.type];
+  await secured(portraitPath+'/hope-private/'+path,{method:'POST',body:portrait});
+  const updated=await secured(casePath+'?id=eq.'+id+'&photo_path=is.null&select=id',{
+    method:'PATCH',preferences:'return=representation',body:{photo_path:path}
+  });
+  if(updated.length!==1) throw Error('تعذّر ربط الصورة بالملف.');
+  q('caseStatus').textContent='تم حفظ الصورة الشخصية.';
+  if(activeCase===id) await showCaseProfile(id);
+});
 bind('loginForm',async data=>{
   const value=data.identity.trim();
   const identity=value.includes('@')?{email:value.toLowerCase()}:{phone:value};
