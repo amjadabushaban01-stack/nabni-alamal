@@ -17,7 +17,9 @@ let chatMessages=[];
 let chatRequest=0;
 let chatStorageKey=null;
 let chatContext;
-const embeddedChat=new URLSearchParams(location.search).get('view')==='chat';
+const portalView=new URLSearchParams(location.search).get('view')||'dashboard';
+const embeddedChat=portalView==='chat';
+const caseKind=({orphans:'الأيتام',missing:'أبناء المفقودين'})[portalView];
 if(embeddedChat) document.body.classList.add('chat-embedded');
 function say(message){q('notice').textContent=message;}
 function saveSession(value){
@@ -69,12 +71,16 @@ async function listGrants(){
 async function route(){
   for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
+  q('portalNavigation').hidden=true;
+  q('portalNavigation').replaceChildren();
+  q('portalDashboard').hidden=true;
   q('caseEntry').reset();
   q('caseSearch').reset();
   q('caseRecords').replaceChildren();
   clearCaseProfile();
   q('caseStatus').textContent='';
   if(!session){
+    document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:null}));
     if(embeddedChat){
       q('embeddedMessage').textContent='سجّل الدخول بحساب المدير أو المطوّر لفتح المحادثة.';
       q('embeddedAccess').hidden=false;
@@ -93,25 +99,30 @@ async function route(){
     return;
   }
   q('signedIn').hidden=false;
+  const links=[['dashboard','الرئيسية']];
+  if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
+  if(role==='admin') links.push(['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat','مساعد التطوير']);
+  for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
+  q('portalNavigation').hidden=false;
+  q('portalDashboard').hidden=portalView!=='dashboard';
+  document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:role}));
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
   if(role==='admin'||role==='caseworker'){
     caseCanEdit=role==='admin';
-    q('sponsorshipCases').hidden=false;
-    listCases().catch(showCaseError);
+    if(caseKind){q('sponsorshipCases').hidden=false;q('caseEntry').elements.kind.value=caseKind;q('caseEntry').elements.kind.closest('label').hidden=true;q('caseHeading').textContent='استمارات '+caseKind;listCases().catch(showCaseError);}
   }
   if(role==='admin'){
-    q('accounts').hidden=false;
+    q('accounts').hidden=portalView!=='accounts';
     q('adminLink').hidden=false;
-    await listGrants();
+    if(portalView==='accounts') await listGrants();
   }
-  if(role==='developer'||role==='admin'){
+  if((role==='developer'||role==='admin')&&portalView==='technical'){
     const rows=await secured('/rest/v1/hope_workspaces?area=eq.design&select=payload');
     q('designForm').elements.notes.value=rows[0]?.payload?.technicalNotes||'';
     q('technical').hidden=false;
-    q('development-chat').hidden=false;
-    openChat();
-    if(location.hash==='#development-chat') q('development-chat').scrollIntoView();
+    
   }
 }
 const casePath='/rest/v1/hope_cases';
@@ -171,8 +182,9 @@ function showCaseError(error){
     :'تعذّر تنفيذ الطلب. تحقّق من الاتصال والصلاحيات وحاول مجددًا.';
 }
 async function listCases(identity=''){
-  const query=new URLSearchParams({select:'id,created_at,kind,status,data->>childName',order:'created_at.desc',limit:'30'});
+  const query=new URLSearchParams({select:'id,created_at,kind,status,data->>childName',order:'created_at.desc',limit:'1000'});
   if(identity) query.set('identity','eq.'+identity);
+  if(caseKind)query.set('kind','eq.'+caseKind);
   const rows=await secured(casePath+'?'+query);
   if(q('sponsorshipCases').hidden) return;
   const entries=rows.map(row=>{
@@ -218,6 +230,7 @@ bindCaseForm('caseEntry',async ({kind,identity,...fields},form)=>{
     method:'POST',preferences:'return=representation',body:{kind,identity:normalizeDigits(identity),data}
   });
   form.reset();
+  if(caseKind)form.elements.kind.value=caseKind;
   q('caseStatus').textContent='تم حفظ الطلب. رقم المرجع '+record.id;
   try {await listCases(normalizeDigits(identity));}
   catch {q('caseStatus').textContent+=' تعذّر تحديث السجل.';}
@@ -225,12 +238,14 @@ bindCaseForm('caseEntry',async ({kind,identity,...fields},form)=>{
 bindCaseForm('caseSearch',({identity})=>listCases(normalizeDigits(identity)));
 bindCaseForm('casePhotoForm',async ({portrait})=>{
   const id=activeCase;
-  if(!id||!session?.user?.id||!caseCanEdit) return;
+  if(!id||!caseCanEdit) return;
+  const user=await secured('/auth/v1/user');
+  if(!user?.id)return;
   if(!photoContentTypes[portrait.type]||portrait.size===0||portrait.size>5*1024*1024){
     q('caseStatus').textContent='اختر صورة JPEG أو PNG أو WebP لا يتجاوز حجمها 5 ميغابايت.';
     return;
   }
-  const path=session.user.id+'/'+id+'/'+crypto.randomUUID()+'.'+photoContentTypes[portrait.type];
+  const path=user.id+'/'+id+'/'+crypto.randomUUID()+'.'+photoContentTypes[portrait.type];
   await secured(portraitPath+'/hope-private/'+path,{method:'POST',body:portrait});
   const updated=await secured(casePath+'?id=eq.'+id+'&photo_path=is.null&select=id',{
     method:'PATCH',preferences:'return=representation',body:{photo_path:path}
