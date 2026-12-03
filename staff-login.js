@@ -13,6 +13,7 @@ const roles={
   finance:['المحاسب','تم اعتماد دخولك بصفة محاسب.']
 };
 let session;
+let dashboardRun=0;
 let chatMessages=[];
 let chatRequest=0;
 let chatStorageKey=null;
@@ -109,6 +110,7 @@ async function route(){
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
   q('portalNavigation').hidden=false;
   q('portalDashboard').hidden=portalView!=='dashboard';
+  if(portalView==='dashboard') loadDashboard(role);
   document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:role}));
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
@@ -477,3 +479,30 @@ async function start(){
   q('signupToggle').hidden=!!settings.disable_signup;
 }
 start().catch(()=>{if(!embeddedChat) q('signedOut').hidden=false;say('تعذّر إكمال الاتصال. حدّث الصفحة للمحاولة مجددًا.');});
+
+async function loadDashboard(role){
+ const run=++dashboardRun, root=q('portalDashboard');
+ root.querySelector('#hopeStats')?.remove();
+ if(!['admin','caseworker'].includes(role))return;
+ const panel=document.createElement('div');panel.id='hopeStats';root.append(panel);
+ const msg=document.createElement('p');msg.textContent='جاري تحميل إحصائيات الكفالات…';panel.append(msg);
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px';panel.append(grid);
+ try{
+ const counts={orphans:0,missing:0,pending:0,approved:0,rejected:0,archived:0};
+ for(let offset=0;;offset+=500){
+ const params=new URLSearchParams({select:'kind,status',order:'id.asc',limit:'500',offset:String(offset)});
+ const rows=await secured(casePath+'?'+params);
+ if(!Array.isArray(rows))throw Error();
+ for(const row of rows){if(row.kind==='الأيتام')counts.orphans++;if(row.kind==='أبناء المفقودين')counts.missing++;if(Object.hasOwn(counts,row.status)&&!['orphans','missing'].includes(row.status))counts[row.status]++;}
+ if(rows.length<500)break;
+ }
+ if(run!==dashboardRun||!session||root.hidden||!panel.isConnected)return;
+ msg.textContent='إحصائيات الكفالات المتاحة حسب صلاحيات حسابك';
+ for(const [label,value,view] of [['إجمالي الكفالات',counts.orphans+counts.missing],['الأيتام',counts.orphans,'orphans'],['أبناء المفقودين',counts.missing,'missing'],['قيد المراجعة',counts.pending],['معتمدة',counts.approved],['مرفوضة',counts.rejected],['مؤرشفة',counts.archived]]){
+ const card=document.createElement(view?'a':'div');if(view)card.href='/login.html?view='+view;
+ card.style.cssText='display:flex;flex-direction:column;gap:8px;padding:16px;background:#eff6fc;color:#102d50;border:1px solid #d8e5f2;border-radius:12px;text-decoration:none';
+ const title=document.createElement('span');title.textContent=label;const number=document.createElement('strong');number.style.fontSize='28px';number.textContent=String(value);card.append(title,number);grid.append(card);
+ }
+ }catch{msg.textContent='تعذر تحميل الإحصائيات. تحقق من الاتصال ثم أعد المحاولة.';}
+ const refresh=document.createElement('button');refresh.type='button';refresh.className='alt';refresh.textContent='تحديث الإحصائيات';refresh.style.marginTop='12px';refresh.onclick=()=>loadDashboard(role);panel.append(refresh);
+}
