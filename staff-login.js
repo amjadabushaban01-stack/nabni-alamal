@@ -132,9 +132,10 @@ const profileLabels=Object.fromEntries(Array.from(q('caseEntry').elements)
   .filter(field=>field.name&&field.labels?.length)
   .map(field=>[field.name,field.labels[0].firstChild.textContent.trim()]));
 let activeCase;
+let activeRecord=null;
 let caseCanEdit=false;
 function clearCaseProfile(){
-  activeCase=undefined;
+  activeCase=undefined;activeRecord=null;
   q('caseProfile').hidden=true;
   q('casePhotoForm').reset();
   q('casePhotoForm').hidden=true;
@@ -148,7 +149,7 @@ async function showCaseProfile(id){
   profile.dataset.requestedCase=id;
   const [record]=await secured(casePath+'?id=eq.'+id+'&select=id,kind,identity,status,data,photo_path');
   if(!record||q('sponsorshipCases').hidden||profile.dataset.requestedCase!==id) return;
-  activeCase=record.id;
+  activeCase=record.id;activeRecord=record;
   q('caseProfileName').textContent=record.data.childName||'ملف الكفالة';
   q('caseProfileMeta').textContent=[record.kind,caseStates[record.status],record.id].join(' · ');
   const fields={identity:record.identity,...record.data};
@@ -182,10 +183,10 @@ function showCaseError(error){
     :'تعذّر تنفيذ الطلب. تحقّق من الاتصال والصلاحيات وحاول مجددًا.';
 }
 async function listCases(identity=''){
-  const query=new URLSearchParams({select:'id,created_at,kind,status,data->>childName',order:'created_at.desc',limit:'1000'});
+  const query=new URLSearchParams({select:'id,created_at,kind,status,data->>childName',order:'created_at.desc,id.asc',limit:'1000'});
   if(identity) query.set('identity','eq.'+identity);
   if(caseKind)query.set('kind','eq.'+caseKind);
-  const rows=await secured(casePath+'?'+query);
+  const rows=[];for(let offset=0;;offset+=1000){query.set('offset',String(offset));const batch=await secured(casePath+'?'+query);rows.push(...batch);if(batch.length<1000)break;}
   if(q('sponsorshipCases').hidden) return;
   const entries=rows.map(row=>{
     const item=document.createElement('li');
@@ -195,7 +196,7 @@ async function listCases(identity=''){
     open.type='button';
     open.textContent=row.childName||'ملف الكفالة';
     open.onclick=()=>showCaseProfile(row.id).catch(showCaseError);
-    item.append(open,' '+[row.kind,caseStates[row.status],date].join(' · '));
+    const print=document.createElement('button');print.type='button';print.className='alt';print.textContent='طباعة الاستمارة';print.onclick=()=>printIndividual(row.id);item.append(open,' '+[row.kind,caseStates[row.status],date].join(' · '),' ',print);
     return item;
   });
   if(entries.length===0){
@@ -236,6 +237,14 @@ bindCaseForm('caseEntry',async ({kind,identity,...fields},form)=>{
   catch {q('caseStatus').textContent+=' تعذّر تحديث السجل.';}
 });
 bindCaseForm('caseSearch',({identity})=>listCases(normalizeDigits(identity)));
+function printWindow(){const w=window.open('','_blank');if(!w){q('caseStatus').textContent='اسمح بفتح نافذة الطباعة.';return null;}w.opener=null;w.document.documentElement.dir='rtl';w.document.documentElement.lang='ar';const style=w.document.createElement('style');style.textContent='@page{size:A4;margin:12mm}body{font:13px/1.6 Tahoma,Arial,sans-serif;color:#183550}h1{text-align:center;font-size:22px}h2{text-align:center;font-size:17px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #7890a0;padding:6px;overflow-wrap:anywhere}th{background:#e5edf5}tr{break-inside:avoid}thead{display:table-header-group}img{width:30mm;height:38mm;object-fit:contain;float:left;margin:0 10px 12px}small{display:block;margin:14px 0}';w.document.head.append(style);return w}
+function printText(w,tag,text,parent=w.document.body){const n=w.document.createElement(tag);n.textContent=text;parent.append(n);return n}
+function printTable(w,headers,rows){const t=w.document.createElement('table');const h=t.createTHead().insertRow();for(const s of headers)printText(w,'th',s,h);const b=t.createTBody();for(const row of rows){const tr=b.insertRow();for(const v of row)printText(w,'td',String(v??'—'),tr)}w.document.body.append(t)}
+function printHeader(w,title){w.document.title=title;printText(w,'h1','جمعية نبني الأمل للتنمية الاجتماعية');printText(w,'h2',title);printText(w,'small','وثيقة داخلية — تاريخ الطباعة: '+new Date().toLocaleDateString('ar-PS'))}
+async function printIndividual(id){if(!session||q('sponsorshipCases').hidden)return;const w=printWindow();if(!w)return;try{const [r]=await secured(casePath+'?id=eq.'+encodeURIComponent(id)+'&select=id,kind,identity,status,data,photo_path');if(!r||r.kind!==caseKind)throw Error();printHeader(w,'استمارة كفالة — '+r.kind);if(r.photo_path){try{const s=await secured(portraitPath+'/sign/hope-private/'+r.photo_path,{method:'POST',body:{expiresIn:60}});const image=w.document.createElement('img');image.alt='الصورة الشخصية';image.src=supabaseUrl+'/storage/v1'+s.signedURL;w.document.body.append(image);await image.decode();}catch{printText(w,'small','تعذر تحميل الصورة الشخصية.')}}else printText(w,'small','الصورة الشخصية غير مرفقة');const values={...r.data,identity:r.identity};const fields=[...Object.entries(profileLabels).filter(([k])=>k!=='kind'),['fatherDeathDate','تاريخ وفاة الأب']];printTable(w,['البيان','التفاصيل'],fields.map(([k,l])=>[l,values[k]||'—']).concat([['حالة الطلب',caseStates[r.status]||r.status]]));printText(w,'small','توقيع الموظف: __________________     اعتماد الإدارة: __________________');w.focus();w.print()}catch{w.close();q('caseStatus').textContent='تعذر تجهيز الاستمارة للطباعة.'}}
+q('printCaseProfile').onclick=()=>{if(activeCase)printIndividual(activeCase)};
+q('printAllCases').onclick=async()=>{if(!session||!caseKind||q('sponsorshipCases').hidden)return;const w=printWindow();if(!w)return;try{const rows=[];for(let offset=0;;offset+=500){const p=new URLSearchParams({select:'identity,status,data',kind:'eq.'+caseKind,order:'created_at.desc,id.asc',limit:'500',offset:String(offset)});const b=await secured(casePath+'?'+p);rows.push(...b);if(b.length<500)break;}printHeader(w,'كشف '+caseKind);printText(w,'small','إجمالي السجلات: '+rows.length);printTable(w,['م','اسم الطفل','رقم الهوية','الميلاد','اسم الأم','التواصل','الحالة'],rows.map((r,i)=>[i+1,r.data.childName,r.identity,r.data.birthDate,r.data.motherName,r.data.phone,caseStates[r.status]||r.status]));w.focus();w.print()}catch{w.close();q('caseStatus').textContent='تعذر تجهيز الكشف.'}};
+
 bindCaseForm('casePhotoForm',async ({portrait})=>{
   const id=activeCase;
   if(!id||!caseCanEdit) return;
