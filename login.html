@@ -105,8 +105,8 @@
 <div class="buttons"><button id="sendChat">إرسال</button><button type="button" class="alt" id="clearChat">محادثة جديدة</button><button type="button" class="alt" id="exportChat">تنزيل المحادثة</button></div>
 </form>
 </section>
-<section id="centralOperations" hidden></section>
+<section id="caseBulkImport" hidden><h2>استيراد استمارات الكفالات</h2><p>اختر ملف JSON محلياً يحتوي على مصفوفة استمارات مستخرجة من الكشوف، ثم راجع الأسماء والبيانات قبل اعتمادها. لا تُرسل الصور إلى خدمة خارجية.</p><label>ملف البيانات<input id="bulkFile" type="file" accept=".json,application/json"></label><label>الصور الشخصية (اختياري، اسم الملف رقم هوية الطفل)<input id="bulkPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="buttons"><button id="bulkTemplate" type="button" class="alt">تنزيل قالب فارغ</button><button id="bulkPreview" type="button">معاينة وفحص التكرار</button><button id="bulkSave" type="button" disabled>اعتماد الاستيراد</button></div><p id="bulkStatus" role="status"></p><div style="overflow:auto"><table id="bulkRows" style="width:100%;border-collapse:collapse"></table></div></section><section id="centralOperations" hidden></section>
 </main>
-<script src="/central-operations.js" defer></script>
+<script src="/central-operations.js" defer></script><script src="/case-bulk-import.js" defer></script>
 </body>
 </html>
