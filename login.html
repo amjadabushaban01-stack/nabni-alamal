@@ -8,12 +8,12 @@
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:#f2f6fa;color:#102d50;font:1rem/1.65 system-ui,Tahoma,Arial,sans-serif}header{background:#102d50;color:white;padding:14px max(16px,calc((100vw - 840px)/2));display:flex;justify-content:space-between;gap:14px;align-items:center}header a{color:white}main{width:min(calc(100% - 28px),840px);margin:30px auto}section{background:white;border:1px solid #d8e5f2;border-radius:14px;padding:clamp(16px,3vw,30px);margin-bottom:14px}h1,h2,h3{line-height:1.35;margin:0 0 12px}p{margin:8px 0 14px}form{display:grid;gap:10px;max-width:550px;margin:0 0 15px}button,input,select,textarea{font:inherit;border:1px solid #c4d4e4;border-radius:8px;padding:8px 10px}input,select,textarea{display:block;width:100%;background:white;color:#133456}button,.action{background:#155b9d;color:white;padding:8px 13px;text-decoration:none;border-radius:8px;border:1px solid #155b9d;cursor:pointer;display:inline-block}button.alt{background:#e9f1fb;color:#134778;border-color:#d6e4f2}.buttons{display:flex;flex-wrap:wrap;gap:8px}.status:not(:empty){background:#e6f2ff;border-radius:8px;padding:10px 13px}ul{padding-inline-start:23px}li{margin-block:6px;overflow-wrap:anywhere}button:disabled{opacity:.55}#chatMessages{max-height:52vh;overflow:auto;list-style:none;padding:0;margin:12px 0}#chatMessages li{background:#f2f6fa;border-radius:9px;padding:10px 12px;white-space:pre-wrap}#chatMessages li[data-role=user]{background:#e4eefb}#chatMessages li strong{display:block;margin-bottom:4px}.chat-embedded main{width:100%;margin:0}.chat-embedded header{display:none}.chat-embedded section{border:0;margin:0}#projectContext{margin-bottom:16px}summary{cursor:pointer;font-weight:650}#projectContext li{margin-block:6px}#projectContext code{overflow-wrap:anywhere}#chatStatus a{display:inline-block;margin-top:5px}.chat-embedded #development-chat h2{margin-top:0}#accessPassword{max-width:420px}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #548dce;outline-offset:2px}
-</style>
+#portalNavigation{display:grid;gap:6px;position:sticky;top:18px;align-self:start;background:#102d50;padding:14px;border-radius:14px}#portalNavigation a{color:white;text-decoration:none;padding:10px;border-radius:8px}#portalNavigation a[aria-current=page]{background:#fff;color:#102d50;font-weight:bold}body:has(#portalNavigation:not([hidden])) main{width:min(calc(100% - 28px),1200px);display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}body:has(#portalNavigation:not([hidden])) main>section,body:has(#portalNavigation:not([hidden])) main>#notice{grid-column:2;margin:0}#portalNavigation{grid-column:1;grid-row:1/span 12}#caseProfileFields{display:grid;grid-template-columns:1fr 2fr;gap:6px}#caseProfileFields dd{margin:0;overflow-wrap:anywhere}#caseEntry{max-width:none}#caseRecords li{padding:6px;border-bottom:1px solid #d8e5f2}@media(max-width:720px){body:has(#portalNavigation:not([hidden])) main{display:block}#portalNavigation{position:static;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}body:has(#portalNavigation:not([hidden])) main>section{margin-bottom:14px}}</style>
 <script src="/staff-login.js" defer></script>
 </head>
 <body>
 <header><strong>نبني الأمل | بوابة العاملين</strong><a href="/">موقع الجمعية</a></header>
-<main>
+<main><nav id="portalNavigation" aria-label="أقسام الإدارة" hidden></nav><section id="portalDashboard" hidden><h2>لوحة الإدارة | HOPE PRO</h2><p>اختر القسم المطلوب من القائمة الجانبية. لكل قسم رابط مستقل وسجلاته الخاصة وفق صلاحيات حسابك.</p></section>
 <p id="notice" class="status" role="status"></p>
 <section id="signedOut" hidden>
 <h1>تسجيل الدخول</h1>
@@ -35,9 +35,9 @@
 <div class="buttons"><a id="adminLink" class="action" href="/#staff-admin" hidden>فتح لوحة إدارة الموقع</a><button id="logout" type="button" class="alt">تسجيل الخروج</button></div>
 </section>
 <section id="sponsorshipCases" hidden>
-<h2>تسجيل وأرشيف الكفالات</h2>
+<h2 id="caseHeading">تسجيل وأرشيف الكفالات</h2>
 <p id="caseStatus" class="status" role="status"></p>
-<form id="caseEntry" autocomplete="off">
+<details id="caseEntryPanel"><summary>إضافة استمارة جديدة</summary><form id="caseEntry" autocomplete="off">
 <label>البرنامج<select name="kind"><option>أبناء المفقودين</option><option>الأيتام</option></select></label>
 <label>اسم الطفل الرباعي<input name="childName" required maxlength="160"></label>
 <label>رقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" required maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
@@ -56,8 +56,8 @@
 <label>رقم التواصل<input name="phone" type="tel" dir="ltr" maxlength="30"></label>
 <label>معلومات إضافية<textarea name="notes" maxlength="2000" rows="3"></textarea></label>
 <button>حفظ الطلب</button>
-</form>
-<h3>السجل المشترك</h3>
+</form></details>
+<h3>الاستمارات المسجلة</h3>
 <form id="caseSearch" autocomplete="off">
 <label>البحث برقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
 <button class="alt">بحث أو تحديث السجل</button>
