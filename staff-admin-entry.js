@@ -1,22 +1,21 @@
 'use strict';
-function openDevelopmentChat(){
-  tab('developmentChat');
-  const frame=document.getElementById('developmentChatFrame');
-  if(!frame.hasAttribute('src')) frame.src='/login.html?view=chat';
-}
-
+function openDevelopmentChat(){location.assign('/login.html?view=chat-full')}
 (async()=>{
-  if(location.hash!=='#staff-admin') return;
-  history.replaceState(null,'',location.pathname);
+  const params=new URLSearchParams(location.search);
+  const allowed=new Set(['overview','import','manage','ai','hopeAdmin','builder','hopeTasks','hr','organization','settings','attendance','hfArchive']);
+  if(location.hash==='#staff-admin'&&params.get('admin-embed')!=='1'){location.replace('/login.html?view=dashboard');return}
+  if(params.get('admin-embed')!=='1')return;
+  const section=params.get('section');
+  if(!allowed.has(section)||window.parent===window){location.replace('/login.html?view=dashboard');return}
   try{
     const {access_token}=JSON.parse(sessionStorage.getItem('hope-render-auth-v1')||'{}');
-    if(!access_token) throw Error('Missing session');
-    const response=await fetch('https://mdayxgtxannasfmfhnva.supabase.co/rest/v1/hope_staff?select=role&enabled=eq.true',{
-      headers:{apikey:"sb_publishable_a7zd4PFpYf2-YtJstDOWtg_KKGJdL0t",Authorization:'Bearer '+access_token}
-    });
-    if(!response.ok||(await response.json())[0]?.role!=='admin') throw Error('Missing access');
-    openAdmin();
-  }catch {
-    location.replace('/login.html');
-  }
+    if(!access_token)throw Error();
+    const response=await fetch('https://mdayxgtxannasfmfhnva.supabase.co/rest/v1/rpc/hope_activate_access',{method:'POST',headers:{apikey:"sb_publishable_a7zd4PFpYf2-YtJstDOWtg_KKGJdL0t",Authorization:'Bearer '+access_token,'Content-Type':'application/json'},body:'{}'});
+    if(!response.ok||(await response.json())!=='admin')throw Error();
+    openAdmin();tab(section);
+    const style=document.createElement('style');style.textContent='#admin .side{display:none!important}#admin{display:block!important;min-height:100vh}#admin .main{width:100%!important;margin:0!important;padding:16px!important}#admin .main>.spread{display:none!important}';document.head.append(style);
+    if(section==='hopeTasks'&&typeof htRender==='function')htRender();
+    if(section==='attendance'&&typeof attRender==='function')attRender();
+    if(section==='hfArchive'&&typeof hfRender==='function')hfRender();
+  }catch{document.body.replaceChildren();const p=document.createElement('p');p.textContent='هذه الأداة تتطلب حساب مدير معتمداً. عد إلى لوحة الإدارة المركزية.';document.body.append(p)}
 })();
