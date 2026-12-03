@@ -46,7 +46,7 @@
 <label>الحالة الاجتماعية<input name="livingWith" maxlength="120"></label>
 <label>اسم الأب<input name="fatherName" maxlength="160"></label>
 <label>رقم هوية الأب<input name="fatherIdentity" dir="ltr" inputmode="numeric" maxlength="9"></label>
-<label>تاريخ فقدان الأب<input name="missingDate" type="date"></label>
+<label>تاريخ فقدان الأب<input name="missingDate" type="date"></label><label>تاريخ وفاة الأب<input name="fatherDeathDate" type="date"></label>
 <label>ظروف الفقدان<input name="missingCircumstances" maxlength="160"></label>
 <label>اسم الأم<input name="motherName" maxlength="160"></label>
 <label>رقم هوية الأم<input name="motherIdentity" dir="ltr" inputmode="numeric" maxlength="9"></label>
@@ -62,12 +62,12 @@
 <label>البحث برقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
 <button class="alt">بحث أو تحديث السجل</button>
 </form>
-<ul id="caseRecords"></ul>
+<div class="buttons"><button id="printAllCases" type="button">طباعة الكشف الكامل / PDF</button></div><ul id="caseRecords"></ul>
 <article id="caseProfile" hidden>
 <h3 id="caseProfileName" tabindex="-1"></h3>
 <p id="caseProfileMeta"></p>
 <img id="casePortrait" alt="الصورة الشخصية" width="144" style="max-width:100%;height:auto;border-radius:8px" hidden>
-<dl id="caseProfileFields"></dl>
+<dl id="caseProfileFields"></dl><div class="buttons"><button id="printCaseProfile" type="button">طباعة الاستمارة / PDF</button></div>
 <form id="casePhotoForm" hidden>
 <label>إضافة صورة شخصية<input name="portrait" type="file" accept="image/jpeg,image/png,image/webp" required></label>
 <button>حفظ الصورة</button>
