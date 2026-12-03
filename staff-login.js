@@ -19,6 +19,7 @@ let chatStorageKey=null;
 let chatContext;
 const portalView=new URLSearchParams(location.search).get('view')||'dashboard';
 const embeddedChat=portalView==='chat';
+const siteModules={"site-content":["manage","إدارة الأخبار والوسائط"],"site-design":["builder","محرر الموقع والأقسام"],"site-settings":["settings","إعدادات الموقع"],"site-import":["import","استيراد أرشيف فيسبوك"],"site-ai":["ai","استوديو المحتوى"],"site-campaigns":["hopeAdmin","الحملات والتقارير"],"site-tasks":["hopeTasks","المهام والتكليفات"],"site-team":["hr","إدارة الفريق"],"site-org":["organization","الهيكل التنظيمي"],"legacy-cases":["hfArchive","الأرشيف المحلي القديم"],"legacy-attendance":["attendance","الدوام المحلي القديم"]};
 const caseKind=({orphans:'الأيتام',missing:'أبناء المفقودين'})[portalView];
 if(embeddedChat) document.body.classList.add('chat-embedded');
 function say(message){q('notice').textContent=message;}
@@ -74,6 +75,7 @@ async function route(){
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
   q('portalDashboard').hidden=true;
+  q('siteAdminModule').hidden=true;q('siteAdminFrame').removeAttribute('src');
   q('caseEntry').reset();
   q('caseSearch').reset();
   q('caseRecords').replaceChildren();
@@ -102,7 +104,8 @@ async function route(){
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
   if(role==='admin') links.push(['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
-  if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat','مساعد التطوير']);
+  if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
+  if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
   q('portalNavigation').hidden=false;
   q('portalDashboard').hidden=portalView!=='dashboard';
@@ -115,9 +118,11 @@ async function route(){
   }
   if(role==='admin'){
     q('accounts').hidden=portalView!=='accounts';
-    q('adminLink').hidden=false;
+    q('adminLink').hidden=true;
+    if(Object.hasOwn(siteModules,portalView)){const [section,label]=siteModules[portalView];q('siteAdminTitle').textContent=label;q('siteAdminModule').hidden=false;q('siteAdminFrame').src='/?admin-embed=1&section='+encodeURIComponent(section);}
     if(portalView==='accounts') await listGrants();
   }
+  if((role==='developer'||role==='admin')&&portalView==='chat-full'){q('development-chat').hidden=false;await openChat();}
   if((role==='developer'||role==='admin')&&portalView==='technical'){
     const rows=await secured('/rest/v1/hope_workspaces?area=eq.design&select=payload');
     q('designForm').elements.notes.value=rows[0]?.payload?.technicalNotes||'';
