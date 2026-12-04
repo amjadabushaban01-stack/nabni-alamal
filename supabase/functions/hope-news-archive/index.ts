@@ -17,7 +17,7 @@ const types: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
   "video/mp4": "mp4", "video/webm": "webm"
 };
-const mediaHost = (host: string) => host === "engheshamghouf.com" || host.endsWith(".fbcdn.net");
+const mediaHost = (host: string) => host === "engheshamghouf.com" || host === "nabni-alamal.onrender.com" || host.endsWith(".fbcdn.net");
 const request = (url: string, options: RequestInit = {}) =>
   fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
 
@@ -77,6 +77,7 @@ async function facebookStories(key: string, cursor?: string): Promise<{stories: 
   });
   const extended = response.ok;
   if (!extended && !cursor) response = await request(worker + "/news");
+  if (!response.ok && !cursor) response = await request("https://nabni-alamal.onrender.com/facebook-media/posts.json");
   if (!response.ok) throw Error("Facebook feed unavailable");
   const payload = await response.json();
   if (!Array.isArray(payload.posts)) throw Error("Facebook feed invalid");
@@ -89,7 +90,8 @@ async function facebookStories(key: string, cursor?: string): Promise<{stories: 
       const href = sourceUrl(String(value || ""), mediaHost);
       if (href && !attachments.some(item => item.url === href)) attachments.push({ url: href, kind });
     };
-    add(post.full_picture, "image");
+    const picture = String(post.full_picture || "");
+    add(/^\/facebook-media\/\d+\.webp$/.test(picture) ? "https://nabni-alamal.onrender.com" + picture : picture, "image");
     for (const item of (Array.isArray(post.archive_media) ? post.archive_media : [])) {
       if (item?.kind === "image" || item?.kind === "video") add(item.url, item.kind);
     }
@@ -110,6 +112,10 @@ async function store(item: Attached, story: Story, remaining: number) {
   let response: Response | undefined;
   for (let i = 0; i < 4; i++) {
     if (!sourceUrl(url, mediaHost)) throw Error("Invalid media host");
+    const address=new URL(url);
+    if(address.hostname==="nabni-alamal.onrender.com"&&!/^\/facebook-media\/\d+\.webp$/.test(address.pathname)){
+      throw Error("Invalid snapshot media path");
+    }
     response = await request(url, { redirect: "manual" });
     if (response.status < 300 || response.status >= 400) break;
     const redirect = response.headers.get("location");
