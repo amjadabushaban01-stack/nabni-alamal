@@ -9,6 +9,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
   try { latest = normalize(JSON.parse(localStorage.getItem(cacheKey))); } catch {}
   let live = false;
   let busy = false;
+  let notifiedState;
 
   function trustedUrl(value, image = false) {
     if (image && /^\/facebook-media\/\d+\.webp$/.test(value)) return value;
@@ -64,7 +65,11 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
       live = false;
     } finally {
       busy = false;
-      notify();
+      const state = JSON.stringify([live, latest]);
+      if (state !== notifiedState) {
+        notifiedState = state;
+        notify();
+      }
     }
   }
 
@@ -83,5 +88,5 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
     if (archive.size) notify();
   }).catch(() => {});
   refresh();
-  setInterval(refresh, 900000);
+  setInterval(refresh, 60000);
 })();
