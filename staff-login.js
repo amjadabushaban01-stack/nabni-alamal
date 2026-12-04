@@ -62,15 +62,15 @@ async function secured(path,options={}){
     return call(path,{...options,token:session.access_token});
   }
 }
-function bind(name,fn,warning='تعذّر تنفيذ الطلب. حاول مجددًا.'){
+function bind(name,fn,warning='تعذّر تنفيذ الطلب. حاول مجددًا.',report=say){
   const form=q(name);
   form.onsubmit=async event=>{
     event.preventDefault();
     const button=event.submitter;
     button.disabled=true;
-    say('');
+    report('');
     try {await fn(Object.fromEntries(new FormData(form)));}
-    catch(error){say(error.code==='23505'?'هذا البريد معتمد مسبقًا.':warning);}
+    catch(error){report(error.code==='23505'?'هذا البريد معتمد مسبقًا.':warning);}
     finally {button.disabled=false;}
   };
 }
@@ -93,6 +93,8 @@ async function route(){
   q('beneficiaryReviewList').replaceChildren();
   q('beneficiaryRequests').replaceChildren();
   q('beneficiaryRequest').reset();
+  q('beneficiarySubmitStatus').textContent='';
+  if(beneficiaryView) syncBeneficiaryProgram();
   q('caseEntry').reset();
   q('caseSearch').reset();
   q('caseRecords').replaceChildren();
@@ -517,10 +519,88 @@ async function start(){
   q('signupToggle').hidden=!!settings.disable_signup;
   if(beneficiaryView&&settings.disable_signup&&!session) say('إنشاء الحسابات متوقف مؤقتًا. يمكنك تسجيل الدخول بحسابك الحالي.');
 }
+const beneficiaryForm=q('beneficiaryRequest');
+const beneficiaryGroups=[
+  ['البرنامج وبيانات الطفل',['kind','childName','identity','birthDate','gender','livingWith']],
+  ['بيانات الأب',['fatherName','fatherIdentity','missingDate','missingCircumstances','fatherDeathDate']],
+  ['بيانات الأم',['motherName','motherIdentity']],
+  ['بيانات الحاضن والتواصل',['guardianName','guardianIdentity','guardianRelationship','phone']],
+  ['معلومات إضافية',['notes']]
+];
+const familyIdentityFields=['fatherIdentity','motherIdentity','guardianIdentity'];
+function syncBeneficiaryProgram(){
+  const orphan=beneficiaryForm.elements.kind.value==='الأيتام';
+  for(const [key,hidden] of [['missingDate',orphan],['missingCircumstances',orphan],['fatherDeathDate',!orphan]]){
+    const input=beneficiaryForm.elements[key];
+    input.disabled=hidden;
+    input.closest('label').hidden=hidden;
+  }
+}
+if(beneficiaryView){
+  for(const [heading,names] of beneficiaryGroups){
+    const group=document.createElement('fieldset');
+    group.className='applicationGroup';
+    const legend=document.createElement('legend');
+    legend.textContent=heading;
+    group.append(legend);
+    for(const name of names){
+      const label=q('caseEntry').elements[name].closest('label').cloneNode(true);
+      const field=label.querySelector('[name]');
+      if(familyIdentityFields.includes(name)) field.pattern='[0-9٠-٩۰-۹]{9}';
+      if(['childName','guardianName'].includes(name)) field.minLength=3;
+      if(['guardianName','phone'].includes(name)) field.required=true;
+      group.append(label);
+    }
+    q('beneficiaryFields').append(group);
+  }
+  beneficiaryForm.elements.kind.addEventListener('change',syncBeneficiaryProgram);
+  syncBeneficiaryProgram();
+}
+
+function beneficiaryApplicationDetails(row){
+  const details=document.createElement('details');
+  details.className='applicationDetails';
+  const summary=document.createElement('summary');
+  summary.textContent='عرض الاستمارة';
+  const list=document.createElement('dl');
+  const values={...row.details,identity:row.identity,guardianName:row.guardian_name,phone:row.phone};
+  for(const [key,label] of Object.entries(profileLabels)){
+    if(['kind','childName'].includes(key)||!values[key]) continue;
+    const term=document.createElement('dt');
+    term.textContent=label;
+    const description=document.createElement('dd');
+    description.textContent=values[key];
+    list.append(term,description);
+  }
+  details.append(summary,list);
+  if(row.photo_path){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='alt';
+    button.textContent='عرض صورة الطفل';
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {
+        const path=row.photo_path.split('/').map(encodeURIComponent).join('/');
+        const signed=await secured(portraitPath+'/sign/hope-private/'+path,{method:'POST',body:{expiresIn:60}});
+        const image=document.createElement('img');
+        image.alt='صورة الطفل الشخصية';
+        image.src=supabaseUrl+'/storage/v1'+signed.signedURL;
+        await image.decode();
+        if(button.isConnected) button.replaceWith(image);
+      } catch {
+        button.textContent='تعذّر عرض الصورة. أعد المحاولة';
+        button.disabled=false;
+      }
+    };
+    details.append(button);
+  }
+  return details;
+}
 async function listBeneficiaryRequests(review=false){
   const root=q(review?'beneficiaryReviewList':'beneficiaryRequests');
   const params=new URLSearchParams({
-    select:review?'id,kind,identity,child_name,guardian_name,phone':'kind,child_name,decision',
+    select:'id,kind,identity,child_name,guardian_name,phone,decision,details,photo_path',
     order:review?'created_at.asc,id.asc':'created_at.desc,id.desc',
     limit:'50'
   });
@@ -536,8 +616,8 @@ async function listBeneficiaryRequests(review=false){
   for(const row of rows){
     const item=document.createElement('li');
     item.textContent=[row.child_name,row.kind,review?row.identity:decisions[row.decision]].join(' · ');
+    item.append(beneficiaryApplicationDetails(row));
     if(review){
-      item.append(document.createTextNode(' · '+row.guardian_name+' · '+row.phone));
       const actions=document.createElement('div');
       actions.className='buttons';
       for(const [accept,label] of [[true,'إحالة إلى سجل الكفالات'],[false,'رفض الطلب']]){
@@ -569,22 +649,56 @@ async function listBeneficiaryRequests(review=false){
     root.append(empty);
   }
 }
-bind('beneficiaryRequest',async data=>{
-  const phone=normalizeDigits(data.phone).replace(/[\s()-]/g,'');
-  if(!/^\+?[0-9]{7,15}$/.test(phone)){say('أدخل رقم هاتف صحيحًا.');return;}
+function reportBeneficiarySubmission(message){
+  q('beneficiarySubmitStatus').textContent=message;
+}
+bind('beneficiaryRequest',async ({kind,identity,childName,guardianName,phone,photo,...fields})=>{
+  const report=reportBeneficiarySubmission;
+  const contact=normalizeDigits(phone).replace(/[\s()-]/g,'');
+  if(!/^\+?[0-9]{7,15}$/.test(contact)){report('أدخل رقم هاتف صحيحًا.');return;}
+  if(childName.trim().length<3||guardianName.trim().length<3){report('تحقّق من اسم الطفل واسم الحاضن.');return;}
+  const details=Object.fromEntries(Object.entries(fields)
+    .map(([name,value])=>[name,familyIdentityFields.includes(name)?normalizeDigits(value):value.trim()])
+    .filter(([,value])=>value));
+  if(photo.name&&(!Object.hasOwn(photoContentTypes,photo.type)||photo.size===0||photo.size>5000000)){
+    report('اختر صورة JPG أو PNG أو WebP حتى 5 ميغابايت.');
+    return;
+  }
+
+  report(photo.name?'جارٍ رفع الصورة وحفظ الاستمارة…':'جارٍ حفظ الاستمارة…');
+  let path=null;
+  if(photo.name){
+    const user=await secured('/auth/v1/user');
+    path='beneficiary/'+user.id+'/'+crypto.randomUUID()+'.'+photoContentTypes[photo.type];
+    try {
+      await secured(portraitPath+'/hope-private/'+path,{method:'POST',body:photo});
+    } catch {
+      report('تعذّر رفع الصورة. تأكد من الاتصال وحاول مجددًا.');
+      return;
+    }
+  }
   try {
-    await secured('/rest/v1/rpc/hope_submit_beneficiary_request',{method:'POST',body:{
-      request_kind:data.kind,request_identity:normalizeDigits(data.identity),
-      request_child:data.child,request_guardian:data.guardian,request_phone:phone
+    await secured('/rest/v1/rpc/hope_submit_full_beneficiary_request',{method:'POST',body:{
+      request_kind:kind,request_identity:normalizeDigits(identity),
+      request_child:childName,request_guardian:guardianName,request_phone:contact,
+      request_details:details,request_photo:path
     }});
   } catch(error){
-    if(error.code==='23505'){say('سبق أن أرسلت طلبًا لهذه الهوية من حسابك.');return;}
+    if(path&&session){
+      await secured(portraitPath+'/hope-private',{method:'DELETE',body:{prefixes:[path]}}).catch(()=>{});
+    }
+    if(error.code==='23505'){report('سبق أن أرسلت طلبًا لهذه الهوية من حسابك.');return;}
+    if(['22023','22008','22007','23514'].includes(error.code)){
+      report('تحقّق من التواريخ وأرقام الهويات والصورة المرفقة.');
+      return;
+    }
     throw error;
   }
-  q('beneficiaryRequest').reset();
-  say('تم إرسال الطلب للمراجعة.');
-  await listBeneficiaryRequests().catch(()=>say('تم إرسال الطلب. حدّث قائمة طلباتك لعرضه.'));
-},'تعذّر إرسال الطلب. تحقّق من تأكيد بريدك والبيانات المدخلة.');
+  beneficiaryForm.reset();
+  syncBeneficiaryProgram();
+  report('تم إرسال الاستمارة للمراجعة.');
+  await listBeneficiaryRequests().catch(()=>report('تم إرسال الاستمارة. حدّث قائمة طلباتك لعرضها.'));
+},'تعذّر إرسال الطلب. تحقّق من تأكيد بريدك والاتصال وحاول مجددًا.',reportBeneficiarySubmission);
 q('refreshBeneficiaryRequests').onclick=()=>listBeneficiaryRequests().catch(()=>say('تعذّر تحميل طلباتك.'));
 q('generateBeneficiaryPassword').onclick=()=>{
   const field=q('signupForm').elements.password;
