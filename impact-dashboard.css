@@ -88,3 +88,18 @@ a.impact-kpi:hover{border-color:#6592ce}
   #impactDashboard .impact-kpi{min-height:106px;padding:10px}
 }
 @media(max-width:355px){#impactDashboard .impact-panels{grid-template-columns:minmax(0,1fr)}}
+
+.impact-social{background:#fff;border:1px solid #dce7f4;border-radius:16px;padding:16px;margin-bottom:12px}
+.impact-social-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-block-end:12px}
+.impact-social-title h2{margin:0;font-size:1.15rem;color:#123d69}
+.impact-social-title a{color:#1655a0;font-size:.88rem}
+.impact-social-title label{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.impact-social-title select{width:auto}
+.impact-social-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:9px}
+.impact-social-kpi{display:grid;gap:5px;border-radius:12px;padding:12px;background:#e7f0ff;color:#123769}
+.impact-social-kpi:nth-child(2){background:#dcf6fa;color:#084c62}
+.impact-social-kpi:nth-child(3){background:#ede8ff;color:#483381}
+.impact-social-kpi:nth-child(4){background:#ffeaf1;color:#7a2949}
+.impact-social-kpi strong{font-size:clamp(24px,3vw,35px);line-height:1.12;font-variant-numeric:tabular-nums}
+.impact-social-kpi small{font-size:.78rem}
+.impact-social-status{margin:8px 0 0;color:#486178;font-size:.82rem}

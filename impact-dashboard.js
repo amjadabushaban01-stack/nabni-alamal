@@ -124,5 +124,53 @@ function openImpactDashboard(){
     }
   }
   period.onchange=refresh;
+  openFacebookMetrics(root);
+  refresh();
+}
+
+
+let facebookMetricsRun=0;
+function openFacebookMetrics(root){
+  const cards=q('impactFacebookCards');
+  const status=q('impactFacebookStatus');
+  const period=q('impactFacebookPeriod');
+  if(!cards||!status||!period)return;
+
+  function draw(data){
+    const list=[
+      ['متابعو الصفحة',data?.followers,'إجمالي المتابعين'],
+      ['مشاهدات محتوى فيسبوك',data?.views,'آخر '+period.value+' يومًا'],
+      ['التفاعلات',data?.reactions,data?.posts?'على آخر '+data.posts+' منشورًا':'على المنشورات الأخيرة'],
+      ['التعليقات',data?.comments,data?.posts?'على آخر '+data.posts+' منشورًا':'على المنشورات الأخيرة']
+    ];
+    cards.replaceChildren(...list.map(([label,value,note])=>{
+      const card=document.createElement('article');
+      card.className='impact-social-kpi';
+      const title=document.createElement('span');title.textContent=label;
+      const number=document.createElement('strong');number.textContent=Number.isSafeInteger(value)?impactNumbers.format(value):'—';
+      const caption=document.createElement('small');caption.textContent=note;
+      card.append(title,number,caption);
+      return card;
+    }));
+  }
+
+  async function refresh(){
+    const run=++facebookMetricsRun;
+    draw(null);
+    status.textContent='جارٍ تحميل إحصائيات فيسبوك…';
+    try{
+      const endpoint='https://nabni-alamal-facebook-sync.amjadabushaban01.workers.dev/stats?days='+period.value;
+      const response=await fetch(endpoint,{headers:{Authorization:'Bearer '+session.access_token},signal:AbortSignal.timeout(18000)});
+      if(!response.ok)throw Error('Facebook metrics unavailable');
+      const data=await response.json();
+      if(run!==facebookMetricsRun||!session||root.hidden)return;
+      draw(data);
+      const missing=[data.followers,data.views,data.reactions,data.comments].some(value=>!Number.isSafeInteger(value));
+      status.textContent=missing?'بعض الأرقام غير متاحة من اتصال Meta الحالي.':'المصدر: Meta';
+    }catch{
+      if(run===facebookMetricsRun&&!root.hidden)status.textContent='تعذّر جلب إحصائيات فيسبوك حاليًا.';
+    }
+  }
+  period.onchange=refresh;
   refresh();
 }

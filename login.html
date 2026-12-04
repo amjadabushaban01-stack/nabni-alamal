@@ -18,8 +18,8 @@
 .applicationDetails dd{margin:0 0 6px;white-space:pre-wrap}
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
-<link rel="stylesheet" href="/impact-dashboard.css?v=2">
-<script src="/impact-dashboard.js?v=2" defer></script>
+<link rel="stylesheet" href="/impact-dashboard.css?v=3">
+<script src="/impact-dashboard.js?v=3" defer></script>
 <script src="/staff-login.js?v=impact.1" defer></script>
 </head>
 <body>
@@ -32,6 +32,14 @@
   </div>
   <p id="impactStatus" class="status" role="status"></p>
   <div class="impact-cards" id="impactCards"></div>
+  <section class="impact-social" aria-labelledby="impactFacebookTitle">
+    <div class="impact-social-title">
+      <div><h2 id="impactFacebookTitle">إحصائيات فيسبوك</h2><a href="https://www.facebook.com/engheshamghouff" target="_blank" rel="noopener noreferrer">صفحة المهندس هشام ↗</a></div>
+      <label>فترة المشاهدات <select id="impactFacebookPeriod"><option value="28">آخر 28 يومًا</option><option value="7">آخر 7 أيام</option></select></label>
+    </div>
+    <div id="impactFacebookCards" class="impact-social-cards"></div>
+    <p id="impactFacebookStatus" class="impact-social-status" role="status"></p>
+  </section>
   <div class="impact-panels">
     <section class="impact-panel impact-views"><h2>مشاهدات الموقع</h2><p>مرات تحميل الصفحة الرئيسية حسب اليوم</p><canvas id="impactChart" aria-hidden="true"></canvas><details><summary>عرض الأرقام اليومية</summary><table class="impact-table"><thead><tr><th scope="col">التاريخ</th><th scope="col">المشاهدات</th><th scope="col">الردود</th></tr></thead><tbody id="impactTimeline"></tbody></table></details></section>
     <section class="impact-panel impact-distribution">
