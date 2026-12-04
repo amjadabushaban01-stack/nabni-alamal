@@ -20,7 +20,8 @@
 </style>
 <link rel="stylesheet" href="/impact-dashboard.css?v=4">
 <script src="/impact-dashboard.js?v=3" defer></script>
-<script src="/staff-login.js?v=phone-manager.1" defer></script>
+<script src="/staff-login.js?v=relief-reports.1" defer></script>
+<script src="/relief-reports.js?v=1" defer></script>
 </head>
 <body>
 <header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
@@ -96,6 +97,49 @@
 <p id="roleDescription"></p>
 <p id="beneficiaryAccountLink" hidden><a href="/login.html?view=beneficiary">فتح بوابة المستفيدين</a></p>
 <div class="buttons"><a id="adminLink" class="action" href="/#staff-admin" hidden>فتح لوحة إدارة الموقع</a><button id="logout" type="button" class="alt">تسجيل الخروج</button></div>
+</section>
+<section id="reliefReports" hidden>
+<h2>تقارير المشاريع الإغاثية</h2>
+<div class="buttons"><button id="reliefNew" type="button">إضافة مشروع</button><a class="action" href="/relief-summaries.html">الملخصات المنشورة</a></div>
+<p id="reliefStatus" class="status" role="status"></p>
+<form id="reliefProjectForm" hidden autocomplete="off" style="max-width:none">
+<h3 id="reliefFormHeading">ملف المشروع</h3>
+<fieldset class="applicationGroup"><legend>بيانات التنفيذ</legend>
+<label>رقم المشروع<input name="project_number" required maxlength="60"></label>
+<label>اسم المشروع<input name="title" required maxlength="180"></label>
+<label>نوع المساعدة<select name="category"><option value="food">طرود غذائية</option><option value="water">مياه</option><option value="shelter">خيام وإيواء</option><option value="cash">مساعدات نقدية</option><option value="other">أخرى</option></select></label>
+<label>تاريخ التنفيذ<input name="implemented_on" type="date" required></label>
+<label>مكان التنفيذ<input name="place" maxlength="200"></label>
+<label>عدد المستفيدين<input name="beneficiaries" type="number" min="0" max="2147483647" step="1" value="0" required></label>
+<label>عدد الأسر<input name="households" type="number" min="0" max="2147483647" step="1" value="0" required></label>
+</fieldset>
+<label>رموز الأسر الداخلية (اختياري)<textarea name="household_codes" rows="2" maxlength="240000" placeholder="رمز داخلي واحد لكل أسرة، كل رمز في سطر."></textarea></label>
+<label>التقرير الإداري<textarea name="operations_report" rows="4" maxlength="15000"></textarea></label>
+<fieldset class="applicationGroup"><legend>التمويل والمصروفات</legend>
+<label>العملة<select name="currency"><option>ILS</option><option>USD</option><option>EUR</option><option>JOD</option></select></label>
+<label>التمويل المستلم<input type="number" name="funding" min="0" max="99999999999.99" step="0.01" value="0" required></label>
+<label>المصروفات الفعلية<input type="number" name="expenses" min="0" max="99999999999.99" step="0.01" value="0" required></label>
+</fieldset>
+<label>التقرير المالي<textarea name="finance_report" rows="4" maxlength="15000"></textarea></label>
+<label>ملخّص للمتبرعين<textarea name="donor_summary" rows="3" maxlength="2500"></textarea></label>
+<label style="display:flex;gap:8px;align-items:center"><input name="summary_approved" type="checkbox" style="width:auto"> اعتماد الملخّص للنشر مع اسم المشروع وتاريخه وعدد المستفيدين</label>
+<p id="reliefFormStatus" role="status" class="status"></p>
+<div class="buttons"><button type="submit">حفظ التقرير</button><button id="reliefCancel" type="button" class="alt">إغلاق الملف</button></div>
+</form>
+<form id="reliefAttachmentForm" hidden>
+<h3>مرفقات المشروع</h3>
+<label>نوع المرفق<select name="folder"><option value="administrative">إداري</option><option value="financial">مالي</option></select></label>
+<label>الملف<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx" required></label>
+<small>حتى 10 ميغابايت للملف الواحد.</small>
+<p id="reliefAttachmentStatus" role="status" class="status"></p>
+<button type="submit">رفع المرفق</button>
+<ul id="reliefFiles"></ul>
+</form>
+<h3>سجل المتابعة الشهري</h3>
+<label>شهر التنفيذ<input id="reliefMonth" type="month"></label>
+<p id="reliefTotals"></p>
+<dl id="reliefFinancialTotals"></dl>
+<ul id="reliefProjectList"></ul>
 </section>
 <section id="sponsorshipCases" hidden>
 <h2 id="caseHeading">تسجيل وأرشيف الكفالات</h2>

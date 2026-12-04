@@ -88,7 +88,7 @@ async function route(){
   document.body.classList.remove('hope-impact-overview');
   q('impactDashboard').hidden=true;
   q('portalDashboardIntro').hidden=false;
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup','phoneManagerActivation','phoneManagerProfile']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup','phoneManagerActivation','phoneManagerProfile','reliefReports']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
@@ -145,7 +145,7 @@ async function route(){
   q('beneficiaryAccountLink').hidden=Boolean(role);
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
-  if(role==='admin') links.push(['backup','النسخ الاحتياطي'],['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin') links.push(['relief-reports','تقارير المشاريع الإغاثية'],['backup','النسخ الاحتياطي'],['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
   if(role==='admin'&&session.user?.email?.endsWith('@hope-phone.invalid')) links.push(['phone-profile','حسابي']);
   if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
   if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
@@ -175,6 +175,10 @@ async function route(){
         q('phoneManagerProfileForm').elements.name.value=user.user_metadata?.full_name||'';
         q('phoneManagerProfile').hidden=false;
       }
+    }
+    if(portalView==='relief-reports') {
+      q('reliefReports').hidden=false;
+      await openReliefReports();
     }
     if(portalView==='backup') q('siteBackup').hidden=false;
     if(portalView==='audit'){
