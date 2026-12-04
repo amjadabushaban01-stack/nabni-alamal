@@ -1,56 +1,100 @@
-(()=>{const url=window.HOPE_FACEBOOK_NEWS_URL,anchor=document.getElementById("posts"),archive=document.getElementById("archive"),query=document.getElementById("query"),filter=document.getElementById("filter");if(!url||!anchor||!archive)return;
-const style=document.createElement("style");style.textContent="#archive.hopeFbHasLive #posts,#archive.hopeFbHasLive #livefb,#archive.hopeFbHasLive #mediaWall,#archive.hopeFbHasLive #mediaEmpty,#archive .demoNotice,#archive .v11media,#archive #previewNews{display:none!important}#archive .hopeFbResults[hidden]{display:none!important}.hopeFbCard img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px}.hopeFbCard p{white-space:pre-wrap;overflow-wrap:anywhere}.hopeFbCard iframe{width:100%;min-height:240px;border:0}.hopeFbCard a{display:inline-block;color:#07578f;font-weight:bold}.hopeFbStatus{color:#526779;font-size:13px}";document.head.append(style);
-const section=document.createElement("section"),status=document.createElement("p"),list=document.createElement("div");status.className="hopeFbStatus";status.setAttribute("aria-live","polite");list.className="grid archive hopeFbResults";list.hidden=true;section.append(status,list);anchor.before(section);
-const safe=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:""}catch{return ""}};
-let posts=[],busy=false;function draw(){const q=(query?.value||"").trim().toLowerCase(),f=filter?.value||"all",frag=document.createDocumentFragment();for(const p of posts){const image=safe(p.full_picture),link=safe(p.permalink_url);if(q&&!String(p.message||"").toLowerCase().includes(q))continue;if(f==="video"&&!p.video||f==="photo"&&(!image||p.video)||f==="news"&&p.video)continue;const card=document.createElement("article");card.className="tile hopeFbCard";const date=document.createElement("span");date.className="tag";date.textContent=(p.video?"فيديو • ":"")+String(p.created_time||"").slice(0,10);card.append(date);if(image){const img=document.createElement("img");img.src=image;img.loading="lazy";img.alt="صورة من صفحة نبني الأمل";img.referrerPolicy="no-referrer";card.append(img)}if(p.video&&link){const btn=document.createElement("button");btn.textContent="تشغيل الفيديو";btn.onclick=()=>{const frame=document.createElement("iframe");frame.title="فيديو من صفحة نبني الأمل";frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.src="https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(link)+"&show_text=false&width=500";btn.replaceWith(frame)};card.append(btn)}const body=document.createElement("p");body.textContent=p.message||"منشور من صفحة نبني الأمل";card.append(body);if(link){const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener noreferrer";a.textContent="عرض المنشور الأصلي على فيسبوك ↗";card.append(a)}frag.append(card)}if(!frag.childNodes.length){const p=document.createElement("p");p.textContent="لا توجد منشورات مطابقة.";frag.append(p)}list.replaceChildren(frag)}
-query?.addEventListener("input",draw);
-filter?.addEventListener("change",draw);
+(() => {
+  const feed = window.hopeOfficialFacebook;
+  const anchor = document.getElementById('posts');
+  const archive = document.getElementById('archive');
+  const gallery = document.getElementById('facebookGallery');
+  const query = document.getElementById('query');
+  const filter = document.getElementById('filter');
+  if (!feed || !anchor || !archive) return;
 
-function showFallback(message){
-  if(posts.length){
-    status.textContent=message+" تُعرض آخر المنشورات التي جرى تحميلها.";
-    return;
-  }
-  archive.classList.remove("hopeFbHasLive");
-  list.hidden=true;
-  const source=document.createElement("a");
-  source.href="https://www.facebook.com/engheshamghouff";
-  source.target="_blank";
-  source.rel="noopener noreferrer";
-  source.textContent="افتح صفحة فيسبوك";
-  status.replaceChildren(document.createTextNode(message+" "),source);
-}
+  const style = document.createElement('style');
+  style.textContent = '#archive #posts,#visual #mediaWall,#visual #mediaEmpty,#visual .officialMediaHidden{display:none!important}.hopeFbCard img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px}.hopeFbCard p{white-space:pre-wrap;overflow-wrap:anywhere}.hopeFbCard iframe{width:100%;min-height:240px;border:0}.hopeFbCard a{display:inline-block;color:#07578f;font-weight:bold}';
+  document.head.append(style);
+  const previousMediaHeading = document.getElementById('mediaWall')?.previousElementSibling;
+  previousMediaHeading?.classList.add('officialMediaHidden');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  status.textContent = 'جاري جلب منشورات صفحة المهندس هشام…';
+  const list = document.createElement('div');
+  list.className = 'grid archive';
+  anchor.before(status, list);
+  let posts = [];
 
-async function refresh(){
-  if(busy)return;
-  busy=true;
-  if(!posts.length)status.textContent="جاري جلب أحدث الأخبار…";
-  try{
-    const res=await fetch(url,{credentials:"omit",signal:AbortSignal.timeout(15000)});
-    if(!res.ok)throw Error();
-    const data=await res.json();
-    if(!Array.isArray(data.posts))throw Error();
-    const unique=new Map();
-    for(const post of data.posts){
-      if(typeof post?.id==="string"&&post.id.startsWith("372459786188803_"))unique.set(post.id,post);
+  function card(post, showText = true) {
+    const article = document.createElement('article');
+    article.className = 'tile hopeFbCard';
+    const date = document.createElement('span');
+    date.className = 'tag';
+    date.textContent = (post.video ? 'فيديو · ' : '') + post.created_time.slice(0,10);
+    article.append(date);
+    if (post.full_picture) {
+      const image = document.createElement('img');
+      image.loading = 'lazy';
+      image.alt = 'صورة من صفحة المهندس هشام';
+      image.referrerPolicy = 'no-referrer';
+      image.onerror = () => {
+        const fallback = feed.fallbackPhoto(post.id);
+        if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
+        else image.remove();
+      };
+      image.src = post.full_picture;
+      article.append(image);
     }
-    const next=[...unique.values()].sort((a,b)=>Date.parse(b.created_time)-Date.parse(a.created_time));
-    if(!next.length){
-      showFallback("لا توجد منشورات متاحة من المزامنة حاليًا.");
-      return;
+    if (post.video) {
+      const button = document.createElement('button');
+      button.textContent = 'تشغيل الفيديو';
+      button.onclick = () => {
+        const frame = document.createElement('iframe');
+        frame.title = 'فيديو من صفحة المهندس هشام';
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(post.permalink_url) + '&show_text=false&width=500';
+        button.replaceWith(frame);
+      };
+      article.append(button);
     }
-    posts=next;
-    draw();
-    archive.classList.add("hopeFbHasLive");
-    list.hidden=false;
-    status.textContent="المصدر: صفحة نبني الأمل الرسمية • آخر تحديث: "+new Date().toLocaleString("ar");
-  }catch{
-    showFallback("تعذّر تحديث الأخبار من فيسبوك مؤقتًا.");
-  }finally{
-    busy=false;
+    if (showText) {
+      const text = document.createElement('p');
+      text.textContent = post.message || 'منشور من صفحة المهندس هشام';
+      article.append(text);
+    }
+    const link = document.createElement('a');
+    link.href = post.permalink_url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'عرض المنشور على فيسبوك ↗';
+    article.append(link);
+    return article;
   }
-}
 
-refresh();
-setInterval(refresh,900000);
+  function drawResults() {
+    const term = (query?.value || '').trim().toLowerCase();
+    const category = filter?.value || 'all';
+    const results = posts.filter(post => {
+      if (term && !post.message.toLowerCase().includes(term)) return false;
+      if (category === 'video') return post.video;
+      if (category === 'photo') return Boolean(post.full_picture) && !post.video;
+      if (category === 'news') return !post.video;
+      return true;
+    });
+    list.replaceChildren(...results.map(post => card(post)));
+    if (!results.length && posts.length) list.textContent = 'لا توجد منشورات مطابقة.';
+  }
+
+  query?.addEventListener('input', drawResults);
+  filter?.addEventListener('change', drawResults);
+  let galleryKey = '';
+  feed.subscribe((items, live) => {
+    posts = items;
+    drawResults();
+    const media = posts.filter(post => post.full_picture || post.video).slice(0, 9);
+    const nextKey = JSON.stringify(media.map(post => [post.id, post.full_picture]));
+    if (gallery && galleryKey !== nextKey) {
+      gallery.replaceChildren(...media.map(post => card(post, false)));
+      galleryKey = nextKey;
+    }
+    status.textContent = live ? 'المصدر: صفحة المهندس هشام الرسمية على فيسبوك'
+      : posts.length ? 'منشورات محفوظة من الصفحة الرسمية أثناء تعذّر التحديث'
+      : 'يمكنك متابعة المنشورات من صفحة المهندس هشام على فيسبوك.';
+  });
 })();
