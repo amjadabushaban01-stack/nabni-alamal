@@ -4,7 +4,17 @@ function openDevelopmentChat(){location.assign('/login.html?view=chat-full')}
   const params=new URLSearchParams(location.search);
   const allowed=new Set(['overview','import','manage','ai','hopeAdmin','builder','hopeTasks','hr','organization','settings','attendance','hfArchive']);
   if(location.hash==='#staff-admin'&&params.get('admin-embed')!=='1'){location.replace('/login.html?view=dashboard');return}
-  if(params.get('admin-embed')!=='1')return;
+  if(params.get('admin-embed')!=='1'){
+    for(const link of document.querySelectorAll('#site a[href="/login.html?view=beneficiary"]')){
+      if(link.textContent.trim()!=='تسجيل ودخول المستفيدين') continue;
+      const register=link.cloneNode(false);
+      register.href='/login.html?view=beneficiary-register';
+      register.textContent='تسجيل مستفيد جديد';
+      link.textContent='تسجيل دخول المستفيد';
+      link.before(register);
+    }
+    return;
+  }
   const section=params.get('section');
   if(!allowed.has(section)||window.parent===window){location.replace('/login.html?view=dashboard');return}
   try{

@@ -18,7 +18,7 @@
 .applicationDetails dd{margin:0 0 6px;white-space:pre-wrap}
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
-<script src="/staff-login.js?v=22" defer></script>
+<script src="/staff-login.js?v=22.1" defer></script>
 </head>
 <body>
 <header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
@@ -101,6 +101,12 @@
 <h2>طلباتي</h2>
 <button type="button" id="refreshBeneficiaryRequests" class="alt">تحديث حالة الطلبات</button>
 <ul id="beneficiaryRequests"></ul>
+</section>
+<section id="managementAudit" hidden>
+<h2>سجل العمليات</h2>
+<p>آخر 50 عملية مسجّلة منذ تفعيل السجل. يظهر معرّف حساب منفّذ العملية.</p>
+<button id="refreshManagementAudit" type="button" class="alt">تحديث السجل</button>
+<ul id="managementAuditList"></ul>
 </section>
 <section id="beneficiaryReview" hidden>
 <h2>طلبات المستفيدين الجديدة</h2>

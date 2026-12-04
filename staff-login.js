@@ -19,7 +19,7 @@ let chatRequest=0;
 let chatStorageKey=null;
 let chatContext;
 const portalView=new URLSearchParams(location.search).get('view')||'dashboard';
-const beneficiaryView=portalView==='beneficiary';
+const beneficiaryView=portalView==='beneficiary'||portalView==='beneficiary-register';
 const beneficiaryPath='/rest/v1/hope_beneficiary_requests';
 if(beneficiaryView){
   document.title='بوابة المستفيدين | نبني الأمل';
@@ -84,7 +84,7 @@ async function listGrants(){
   q('grants').replaceChildren(...rows);
 }
 async function route(){
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
@@ -105,7 +105,10 @@ async function route(){
     if(embeddedChat){
       q('embeddedMessage').textContent='سجّل الدخول بحساب المدير أو المطوّر لفتح المحادثة.';
       q('embeddedAccess').hidden=false;
-    } else q('signedOut').hidden=false;
+    } else {
+      q('signedOut').hidden=false;
+      if(portalView==='beneficiary-register') q('signupForm').hidden=false;
+    }
     return;
   }
   if(beneficiaryView){
@@ -131,7 +134,7 @@ async function route(){
   q('beneficiaryAccountLink').hidden=Boolean(role);
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
-  if(role==='admin') links.push(['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin') links.push(['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
   if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
   if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
@@ -151,6 +154,10 @@ async function route(){
     q('adminLink').hidden=true;
     if(Object.hasOwn(siteModules,portalView)){const [section,label]=siteModules[portalView];q('siteAdminTitle').textContent=label;q('siteAdminModule').hidden=false;q('siteAdminFrame').src='/?admin-embed=1&section='+encodeURIComponent(section);}
     if(portalView==='accounts') await listGrants();
+    if(portalView==='audit'){
+      q('managementAudit').hidden=false;
+      await loadManagementAudit().catch(()=>say('تعذّر تحميل سجل العمليات.'));
+    }
     if(portalView==='beneficiary-review'){
       q('beneficiaryReview').hidden=false;
       await listBeneficiaryRequests(true).catch(()=>say('تعذّر تحميل طلبات المستفيدين.'));
@@ -517,6 +524,7 @@ async function start(){
   q('googleLogin').hidden=beneficiaryView||!settings.external?.google;
   if(!beneficiaryView&&settings.external?.phone) q('identityLabel').textContent='البريد الإلكتروني أو الهاتف الدولي';
   q('signupToggle').hidden=!!settings.disable_signup;
+  if(settings.disable_signup) q('signupForm').hidden=true;
   if(beneficiaryView&&settings.disable_signup&&!session) say('إنشاء الحسابات متوقف مؤقتًا. يمكنك تسجيل الدخول بحسابك الحالي.');
 }
 const beneficiaryForm=q('beneficiaryRequest');
@@ -710,11 +718,75 @@ q('generateBeneficiaryPassword').onclick=()=>{
 };
 start().catch(()=>{if(!embeddedChat) q('signedOut').hidden=false;say('تعذّر إكمال الاتصال. حدّث الصفحة للمحاولة مجددًا.');});
 
+const auditTables={
+  hope_cases:'الكفالات',hope_beneficiary_requests:'طلبات المستفيدين',hope_staff:'الموظفون',
+  hope_access_grants:'اعتماد الحسابات',hope_camps_v14:'المخيمات',hope_attendance_v14:'الدوام',
+  hope_diaries_v14:'اليوميات',hope_payroll_v14:'الرواتب',hope_deliveries_v14:'المساعدات',hope_workspaces:'إعدادات الإدارة'
+};
+async function loadManagementAudit(){
+  const rows=await secured('/rest/v1/hope_audit_events?select=occurred_at,actor_id,source_table,action&order=id.desc&limit=50');
+  const labels={insert:'إضافة',update:'تعديل',delete:'حذف',approve:'اعتماد',reject:'رفض',archive:'أرشفة',refer:'إحالة'};
+  const list=q('managementAuditList');
+  list.replaceChildren();
+  for(const row of rows){
+    const item=document.createElement('li');
+    const date=new Date(row.occurred_at).toLocaleString('ar-PS',{timeZone:'Asia/Gaza'});
+    item.textContent=[date,auditTables[row.source_table]||row.source_table,labels[row.action]||row.action,row.actor_id||'عملية آلية'].join(' · ');
+    list.append(item);
+  }
+  if(!rows.length) list.textContent='لا توجد عمليات مسجلة بعد.';
+}
+q('refreshManagementAudit').onclick=()=>loadManagementAudit().catch(()=>say('تعذّر تحميل سجل العمليات.'));
+
+function addManagementSummary(root){
+  const form=document.createElement('form');
+  const heading=document.createElement('h3');
+  heading.textContent='إحصائيات الإدارة';
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Gaza',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const date=Object.fromEntries(today.map(part=>[part.type,part.value]));
+  for(const [name,label,value] of [['start','من تاريخ',date.year+'-'+date.month+'-01'],['end','إلى تاريخ',date.year+'-'+date.month+'-'+date.day]]){
+    const wrapper=document.createElement('label');
+    wrapper.textContent=label;
+    const input=document.createElement('input');
+    input.type='date';input.name=name;input.value=value;input.required=true;
+    wrapper.append(input);form.append(wrapper);
+  }
+  const button=document.createElement('button');button.textContent='عرض الإحصائيات';form.append(button);
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const list=document.createElement('ul');
+  root.append(heading,form,status,list);
+  const refresh=async()=>{
+    const {start,end}=Object.fromEntries(new FormData(form));
+    if(start>end){status.textContent='حدّد نطاق تاريخ صحيحًا.';return;}
+    button.disabled=true;status.textContent='جارٍ التحميل…';
+    try{
+      const result=await secured('/rest/v1/rpc/hope_management_summary',{method:'POST',body:{start_date:start,end_date:end}});
+      list.replaceChildren();
+      const counts=[
+        ['المخيمات',result.camps,'camps'],['الأسر المسجلة في المخيمات',result.households,'camps'],
+        ['الموظفون النشطون',result.staff,'accounts'],['الطلبات الجديدة خلال الفترة',result.new_requests,'beneficiary-review'],
+        ['الطلبات المعلقة حاليًا',result.pending_requests,'beneficiary-review'],['عمليات تسليم المساعدات خلال الفترة',result.deliveries,'deliveries'],
+        ...Object.entries(result.attendance).map(([key,total])=>['الدوام · '+({present:'حضور',absent:'غياب',leave:'إجازة'}[key]||key),total,'attendance'])
+      ];
+      for(const [label,value,view] of counts){
+        const item=document.createElement('li');const link=document.createElement('a');
+        link.href='/login.html?view='+view;link.textContent=label+' — '+Number(value).toLocaleString('ar-PS');
+        item.append(link);list.append(item);
+      }
+      status.textContent='';
+    }catch{status.textContent='تعذّر تحميل إحصائيات الإدارة.';}
+    finally{button.disabled=false;}
+  };
+  form.onsubmit=event=>{event.preventDefault();refresh();};
+  refresh();
+}
+
 async function loadDashboard(role){
  const run=++dashboardRun, root=q('portalDashboard');
  root.querySelector('#hopeStats')?.remove();
  if(!['admin','caseworker'].includes(role))return;
  const panel=document.createElement('div');panel.id='hopeStats';root.append(panel);
+ if(role==='admin') addManagementSummary(panel);
  const msg=document.createElement('p');msg.textContent='جاري تحميل إحصائيات الكفالات…';panel.append(msg);
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px';panel.append(grid);
  try{
