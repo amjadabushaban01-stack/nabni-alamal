@@ -26,11 +26,22 @@ function drawImpactChart(timeline) {
     ctx.beginPath();ctx.moveTo(left,y(value));ctx.lineTo(right,y(value));ctx.stroke();
     ctx.fillStyle='#44627e';ctx.fillText(impactNumbers.format(value),left-5,y(value)+3);
   }
+  const barWidth=Math.min(28,(right-left)/(timeline.length+1)*.56);
+  const gradient=ctx.createLinearGradient(0,top,0,bottom);
+  gradient.addColorStop(0,'#2677e6');
+  gradient.addColorStop(1,'#88c9ff');
+  ctx.fillStyle=gradient;
+  timeline.forEach((day,index)=>{
+    if(day.views)ctx.fillRect(x(index)-barWidth/2,y(day.views),barWidth,bottom-y(day.views));
+  });
   ctx.beginPath();
   timeline.forEach((day,index)=>index?ctx.lineTo(x(index),y(day.views)):ctx.moveTo(x(index),y(day.views)));
-  ctx.strokeStyle='#1d63bf';ctx.lineWidth=2.5;ctx.stroke();
-  ctx.lineTo(x(timeline.length-1),bottom);ctx.lineTo(left,bottom);ctx.closePath();
-  ctx.fillStyle='#1d63bf25';ctx.fill();
+  ctx.strokeStyle='#123d79';ctx.lineWidth=1.75;ctx.stroke();
+  ctx.fillStyle='#123d79';
+  for(const [index,day] of timeline.entries()){
+    if(!day.views)continue;
+    ctx.beginPath();ctx.arc(x(index),y(day.views),2.5,0,Math.PI*2);ctx.fill();
+  }
   const marks=new Set([0,Math.round((timeline.length-1)/2),timeline.length-1]);
   for(const index of marks){
     ctx.textAlign=index===0?'left':index===timeline.length-1?'right':'center';
@@ -72,6 +83,24 @@ function openImpactDashboard(){
         return card;
       });
       q('impactCards').replaceChildren(...cards);
+      const groups=[
+        ['الأيتام',Number(summary.orphans),'orphans'],
+        ['أبناء المفقودين',Number(summary.missing),'missing']
+      ];
+      const caseTotal=groups.reduce((total,[,count])=>total+count,0);
+      q('impactCaseTotal').textContent=impactNumbers.format(caseTotal);
+      q('impactRing').style.setProperty('--orphan-share',(caseTotal?groups[0][1]/caseTotal*100:0)+'%');
+      q('impactRing').classList.toggle('is-empty',caseTotal===0);
+      q('impactCaseLegend').replaceChildren(...groups.map(([label,count,view])=>{
+        const row=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');
+        const link=document.createElement('a');
+        link.href='/login.html?view='+view;
+        link.textContent=label;
+        term.append(link);
+        value.textContent=impactNumbers.format(count);
+        row.append(term,value);
+        return row;
+      }));
       const requestRows=[['تم الرد خلال الفترة',summary.responses],['بانتظار المراجعة الآن',summary.pending]].map(([label,value])=>{
         const row=document.createElement('div'),term=document.createElement('dt'),count=document.createElement('dd');
         term.textContent=label;count.textContent=impactNumbers.format(value);row.append(term,count);return row;

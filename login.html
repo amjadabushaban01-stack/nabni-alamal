@@ -18,8 +18,8 @@
 .applicationDetails dd{margin:0 0 6px;white-space:pre-wrap}
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
-<link rel="stylesheet" href="/impact-dashboard.css?v=1">
-<script src="/impact-dashboard.js?v=1" defer></script>
+<link rel="stylesheet" href="/impact-dashboard.css?v=2">
+<script src="/impact-dashboard.js?v=2" defer></script>
 <script src="/staff-login.js?v=impact.1" defer></script>
 </head>
 <body>
@@ -33,8 +33,17 @@
   <p id="impactStatus" class="status" role="status"></p>
   <div class="impact-cards" id="impactCards"></div>
   <div class="impact-panels">
-    <section class="impact-panel"><h2>مشاهدات الموقع</h2><p>عدد مرات تحميل الصفحة الرئيسية حسب اليوم.</p><canvas id="impactChart" aria-hidden="true"></canvas><details><summary>عرض الأرقام اليومية</summary><table class="impact-table"><thead><tr><th scope="col">التاريخ</th><th scope="col">المشاهدات</th><th scope="col">الردود</th></tr></thead><tbody id="impactTimeline"></tbody></table></details></section>
-    <section class="impact-panel"><h2>طلبات المستفيدين</h2><p>الردود المسجلة خلال الفترة المحددة.</p><dl id="impactRequests" class="impact-requests"></dl><a href="/login.html?view=beneficiary-review">فتح سجل الطلبات ←</a></section>
+    <section class="impact-panel impact-views"><h2>مشاهدات الموقع</h2><p>مرات تحميل الصفحة الرئيسية حسب اليوم</p><canvas id="impactChart" aria-hidden="true"></canvas><details><summary>عرض الأرقام اليومية</summary><table class="impact-table"><thead><tr><th scope="col">التاريخ</th><th scope="col">المشاهدات</th><th scope="col">الردود</th></tr></thead><tbody id="impactTimeline"></tbody></table></details></section>
+    <section class="impact-panel impact-distribution">
+      <h2>توزيع حالات الكفالة</h2>
+      <div class="impact-ring" id="impactRing" aria-hidden="true"><strong id="impactCaseTotal"></strong></div>
+      <dl class="impact-legend" id="impactCaseLegend"></dl>
+    </section>
+    <section class="impact-panel impact-responses">
+      <h2>طلبات المستفيدين</h2>
+      <dl id="impactRequests" class="impact-requests"></dl>
+      <a href="/login.html?view=beneficiary-review">فتح سجل الطلبات ←</a>
+    </section>
   </div>
 </div></section>
 <p id="notice" class="status" role="status"></p>

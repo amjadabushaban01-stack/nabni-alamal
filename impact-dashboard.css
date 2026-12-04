@@ -30,3 +30,61 @@ a.impact-kpi:hover{border-color:#6592ce}
 .hope-impact-overview #hopeStats{background:#fff;border:1px solid #dce7f4;border-radius:12px;padding:16px;margin-top:18px}
 @media(max-width:830px){.impact-panels{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.hope-impact-overview:has(#portalNavigation:not([hidden])) main{display:block}.hope-impact-overview #portalNavigation{max-height:145px}.hope-impact-overview #signedIn{margin-block:14px}}
+
+/* The overview uses a navy frame with independent, light data panels. */
+.hope-impact-overview{background:#edf3fb}
+.hope-impact-overview>header{background:#092849}
+.hope-impact-overview #portalDashboard{
+  background:radial-gradient(ellipse at top left,#204f7c 0%,transparent 52%),#102f54;
+  border:1px solid #244e76;border-radius:20px;
+  padding:clamp(14px,2.5vw,28px)
+}
+#impactDashboard .impact-heading{align-items:center;margin-bottom:22px}
+#impactDashboard .impact-heading h1{color:#fff}
+#impactDashboard .impact-heading p,#impactDashboard .impact-heading label{color:#d9eaff}
+#impactDashboard .impact-heading label{display:flex;align-items:center;gap:8px;font-size:.9rem}
+#impactDashboard .impact-heading select{width:auto;background:#fff;color:#193f69}
+#impactDashboard .impact-cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#impactDashboard .impact-kpi{border:0;border-radius:14px;padding:14px;min-height:125px;align-content:center;box-shadow:0 4px 12px #031c3730}
+#impactDashboard .impact-kpi:nth-child(1){background:#f7fbff}
+#impactDashboard .impact-kpi:nth-child(2){background:#e3f1ff}
+#impactDashboard .impact-kpi:nth-child(3){background:#cde9ff}
+#impactDashboard .impact-kpi:nth-child(4){background:#e0eaff}
+#impactDashboard .impact-kpi:nth-child(5){background:#f1f5ff}
+#impactDashboard a.impact-kpi:hover,#impactDashboard a.impact-kpi:focus-visible{box-shadow:inset 0 0 0 2px #1d63bf}
+#impactDashboard .impact-kpi strong{font-size:clamp(22px,3vw,36px)}
+#impactDashboard .impact-panels{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch}
+#impactDashboard .impact-panel{background:#fff;box-shadow:0 5px 12px #071e3630;border-radius:16px}
+#impactDashboard .impact-views{grid-row:span 2}
+#impactDashboard canvas{height:clamp(205px,22vw,300px)}
+.impact-ring{
+  --orphan-share:0%;display:grid;place-items:center;
+  inline-size:108px;aspect-ratio:1;margin:14px auto;border-radius:50%;
+  background:conic-gradient(#1d63bf var(--orphan-share),#8ec8fc 0)
+}
+.impact-ring.is-empty{background:#dce7f4}
+.impact-ring strong{
+  display:grid;place-items:center;inline-size:75%;aspect-ratio:1;border-radius:50%;
+  background:#fff;font-size:1.5rem;color:#103f7a
+}
+.impact-legend{margin:0}
+.impact-legend>div{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;margin-block:5px}
+.impact-legend dt{display:flex;align-items:center;gap:6px}
+.impact-legend dt::before{content:'';width:9px;height:9px;border-radius:50%;background:#1d63bf;flex:none}
+.impact-legend>div+div dt::before{background:#8ec8fc}
+.impact-legend dd{margin:0;font-weight:750;color:#193f69}
+.impact-responses .impact-requests{margin:4px 0 10px}
+.hope-impact-overview #portalDashboard #hopeExtended{background:#fff}
+@media(max-width:1100px){#impactDashboard .impact-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){
+  #impactDashboard .impact-panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #impactDashboard .impact-views{grid-column:1/-1;grid-row:auto}
+}
+@media(max-width:470px){
+  #impactDashboard .impact-cards,#impactDashboard .impact-panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #impactDashboard .impact-panel{padding:11px}
+  #impactDashboard .impact-panel h2{font-size:1rem}
+  .impact-ring{inline-size:76px}
+  #impactDashboard .impact-kpi{min-height:106px;padding:10px}
+}
+@media(max-width:355px){#impactDashboard .impact-panels{grid-template-columns:minmax(0,1fr)}}
