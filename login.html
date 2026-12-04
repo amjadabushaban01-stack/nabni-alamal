@@ -18,11 +18,25 @@
 .applicationDetails dd{margin:0 0 6px;white-space:pre-wrap}
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
-<script src="/staff-login.js?v=backup.1" defer></script>
+<link rel="stylesheet" href="/impact-dashboard.css?v=1">
+<script src="/impact-dashboard.js?v=1" defer></script>
+<script src="/staff-login.js?v=impact.1" defer></script>
 </head>
 <body>
 <header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
-<main><nav id="portalNavigation" aria-label="أقسام الإدارة" hidden></nav><section id="portalDashboard" hidden><h2>لوحة الإدارة | HOPE PRO</h2><p>اختر القسم المطلوب من القائمة الجانبية. لكل قسم رابط مستقل وسجلاته الخاصة وفق صلاحيات حسابك.</p></section>
+<main><nav id="portalNavigation" aria-label="أقسام الإدارة" hidden></nav><section id="portalDashboard" hidden><div id="portalDashboardIntro"><h2>لوحة الإدارة</h2><p>اختر السجل المطلوب من القائمة الجانبية.</p></div>
+<div id="impactDashboard" hidden>
+  <div class="impact-heading">
+    <div><h1>نظرة عامة</h1><p>إحصائيات موقع نبني الأمل وسجلات الجمعية</p></div>
+    <label>الفترة <select id="impactPeriod"><option value="7">آخر 7 أيام</option><option value="14">آخر 14 يومًا</option><option value="30">آخر 30 يومًا</option></select></label>
+  </div>
+  <p id="impactStatus" class="status" role="status"></p>
+  <div class="impact-cards" id="impactCards"></div>
+  <div class="impact-panels">
+    <section class="impact-panel"><h2>مشاهدات الموقع</h2><p>عدد مرات تحميل الصفحة الرئيسية حسب اليوم.</p><canvas id="impactChart" aria-hidden="true"></canvas><details><summary>عرض الأرقام اليومية</summary><table class="impact-table"><thead><tr><th scope="col">التاريخ</th><th scope="col">المشاهدات</th><th scope="col">الردود</th></tr></thead><tbody id="impactTimeline"></tbody></table></details></section>
+    <section class="impact-panel"><h2>طلبات المستفيدين</h2><p>الردود المسجلة خلال الفترة المحددة.</p><dl id="impactRequests" class="impact-requests"></dl><a href="/login.html?view=beneficiary-review">فتح سجل الطلبات ←</a></section>
+  </div>
+</div></section>
 <p id="notice" class="status" role="status"></p>
 <section id="signedOut" hidden>
 <h1 id="loginHeading">تسجيل الدخول</h1>

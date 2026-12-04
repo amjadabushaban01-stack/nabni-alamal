@@ -84,6 +84,9 @@ async function listGrants(){
   q('grants').replaceChildren(...rows);
 }
 async function route(){
+  document.body.classList.remove('hope-impact-overview');
+  q('impactDashboard').hidden=true;
+  q('portalDashboardIntro').hidden=false;
   for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
@@ -142,7 +145,10 @@ async function route(){
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
   q('portalNavigation').hidden=false;
   q('portalDashboard').hidden=portalView!=='dashboard';
-  if(portalView==='dashboard') loadDashboard(role);
+  if(portalView==='dashboard'){
+    if(role==='admin'&&typeof openImpactDashboard==='function') openImpactDashboard();
+    loadDashboard(role);
+  }
   document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:role}));
   hopeExtendedTools(role);
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';

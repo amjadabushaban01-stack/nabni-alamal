@@ -1,0 +1,32 @@
+.hope-impact-overview{background:#f2f6fc;color:#132f51}
+.hope-impact-overview>header{padding:16px clamp(16px,4vw,60px);background:#0c315a;align-items:center}
+.hope-impact-overview>header a{border:1px solid #7397bd;border-radius:8px;padding:6px 12px;text-decoration:none}
+.hope-impact-overview:has(#portalNavigation:not([hidden])) main{width:min(calc(100% - 32px),1450px);gap:18px;grid-template-columns:220px minmax(0,1fr)}
+.hope-impact-overview #portalNavigation{background:#fff;border:1px solid #dce7f4;max-height:calc(100vh - 36px);overflow:auto}
+.hope-impact-overview #portalNavigation a{color:#24496d}
+.hope-impact-overview #portalNavigation a:hover{background:#edf4ff}
+.hope-impact-overview #portalNavigation a[aria-current=page]{color:#174992;background:#dbeaff}
+.hope-impact-overview #portalDashboard{background:transparent;border:0;padding:0}
+.hope-impact-overview #signedIn{padding:12px 16px}
+.hope-impact-overview #signedIn h1,.hope-impact-overview #signedIn #roleDescription{display:none}
+.impact-heading{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.impact-heading h1{font-size:clamp(30px,4vw,48px);margin:0;letter-spacing:-.03em}
+.impact-heading p,.impact-panel p{color:#476381;margin:5px 0}
+.impact-heading select{min-width:136px}
+.impact-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-bottom:18px}
+.impact-kpi{display:grid;gap:4px;min-width:0;background:white;border:1px solid #dce7f4;border-top:3px solid #3b78c7;border-radius:12px;padding:14px;color:#183e67;text-decoration:none}
+a.impact-kpi:hover{border-color:#6592ce}
+.impact-kpi strong{font-size:clamp(27px,3vw,38px);line-height:1.1;color:#0d4389;font-variant-numeric:tabular-nums}
+.impact-kpi small{color:#476381;line-height:1.4}
+.impact-panels{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
+.impact-panel{margin:0;padding:16px;border-color:#dce7f4}
+.impact-panel h2{font-size:1.12rem;margin:0}
+.impact-panel canvas{width:100%;height:200px;display:block;margin:12px 0}
+.impact-panel a{color:#124b90;font-weight:650}
+.impact-requests>div{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #dce7f4;padding:10px 0}
+.impact-requests dd{margin:0;color:#0d4389;font-weight:750;font-size:1.25rem}
+.impact-table{width:100%;border-collapse:collapse;font-size:.9rem;margin-block:10px}
+.impact-table td,.impact-table th{text-align:start;border-bottom:1px solid #dce7f4;padding:5px}
+.hope-impact-overview #hopeStats{background:#fff;border:1px solid #dce7f4;border-radius:12px;padding:16px;margin-top:18px}
+@media(max-width:830px){.impact-panels{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.hope-impact-overview:has(#portalNavigation:not([hidden])) main{display:block}.hope-impact-overview #portalNavigation{max-height:145px}.hope-impact-overview #signedIn{margin-block:14px}}
