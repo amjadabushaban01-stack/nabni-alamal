@@ -17,7 +17,12 @@
   status.textContent = 'جاري جلب منشورات صفحة المهندس هشام…';
   const list = document.createElement('div');
   list.className = 'grid archive';
-  anchor.before(status, list);
+  const fullArchive=document.createElement('a');
+  fullArchive.href='/news-archive.html';
+  fullArchive.textContent='عرض الأرشيف المحفوظ ←';
+  fullArchive.className='tile';
+  fullArchive.style.cssText='display:inline-block;margin-block:10px;color:#12558c;font-weight:700';
+  anchor.before(fullArchive,status,list);
   let posts = [];
 
   function card(post, showText = true) {

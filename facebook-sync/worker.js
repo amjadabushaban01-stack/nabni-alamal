@@ -3,6 +3,7 @@ export default {
  async fetch(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/stats") return facebookStats(request, env);
+  if (url.pathname === "/archive-feed") return facebookArchiveFeed(request, env);
   if (url.pathname !== "/news" || request.method !== "GET") return new Response("Not found",{status:404});
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS || "https://nabni-alamal.onrender.com").split(",").map(x=>x.trim());
@@ -85,4 +86,56 @@ async function facebookStats(request, env) {
   const reactions=total('reactions'), comments=total('comments');
   if ([followers,views,reactions,comments].every(value=>value===null)) return respond({error:'facebook_metrics_unavailable'},503);
   return respond({followers,views,reactions,comments,posts:recent?.length??null,days,updated_at:new Date().toISOString()});
+}
+
+async function facebookArchiveFeed(request, env) {
+  const respond = (body, status=200) => Response.json(body, {status, headers: {'Cache-Control':'no-store'}});
+  if (request.method !== 'GET') return respond({error:'method_not_allowed'},405);
+  const key=request.headers.get('x-hope-archive-key');
+  if (!key || !/^[a-f0-9]{64}$/.test(key)) return respond({error:'unauthorized'},401);
+  const verify=await fetch('https://mdayxgtxannasfmfhnva.supabase.co/rest/v1/rpc/hope_archive_key_valid',{
+    method:'POST',headers:{apikey:'sb_publishable_a7zd4PFpYf2-YtJstDOWtg_KKGJdL0t','Content-Type':'application/json'},
+    body:JSON.stringify({candidate:key}),signal:AbortSignal.timeout(6000)
+  });
+  if (!verify.ok || await verify.json()!==true) return respond({error:'unauthorized'},401);
+  if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) return respond({error:'facebook_not_configured'},503);
+
+  async function graph(path,params) {
+    const url=new URL('https://graph.facebook.com/v27.0/'+path);
+    url.search=new URLSearchParams(params);
+    try{
+      const result=await fetch(url,{headers:{Authorization:'Bearer '+env.FACEBOOK_PAGE_ACCESS_TOKEN},signal:AbortSignal.timeout(10000)});
+      return result.ok?await result.json():null;
+    }catch{return null;}
+  }
+  const query=new URL(request.url).searchParams;
+  const cursor=query.get('after');
+  const params={fields:'id,message,created_time,full_picture,permalink_url,attachments{media_type,type,url,media,target{id},subattachments{media_type,type,url,media,target{id}}}',limit:'15'};
+  if(cursor && cursor.length<2048)params.after=cursor;
+  const payload=await graph(PAGE+'/posts',params);
+  if(!Array.isArray(payload?.data))return respond({error:'facebook_feed_unavailable'},503);
+  const posts=await Promise.all(payload.data.filter(p=>typeof p?.id==='string'&&p.id.startsWith(PAGE+'_')).map(async post=>{
+    const main=post.attachments?.data || [];
+    const attachments=main.flatMap(item=>[item,...(item.subattachments?.data || [])]);
+    const media=[];
+    let isVideo=false;
+    const videoIds=new Set();
+    for(const item of attachments){
+      if(item.media?.image?.src)media.push({kind:'image',url:item.media.image.src});
+      if(!/video|reel/i.test((item.type||'')+' '+(item.media_type||'')))continue;
+      isVideo=true;
+      if(item.media?.source) media.push({kind:'video',url:item.media.source});
+      else {
+        const direct=String(item.target?.id||'');
+        const candidate=direct.match(/^\d+$/)?.[0]||String(post.permalink_url||'').match(/\/(?:reel|videos)\/(\d+)/)?.[1];
+        if(candidate)videoIds.add(candidate);
+      }
+    }
+    const sources=await Promise.all([...videoIds].slice(0,2).map(id=>graph(id,{fields:'source'})));
+    for(const item of sources)if(item?.source)media.push({kind:'video',url:item.source});
+    return {id:post.id,message:post.message||'',created_time:post.created_time,
+      full_picture:post.full_picture||'',permalink_url:post.permalink_url||'',
+      video:isVideo,archive_media:media};
+  }));
+  return respond({posts,next_cursor:payload.paging?.next?payload.paging?.cursors?.after||null:null});
 }
