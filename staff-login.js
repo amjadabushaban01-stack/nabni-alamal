@@ -19,6 +19,7 @@ let chatRequest=0;
 let chatStorageKey=null;
 let chatContext;
 const portalView=new URLSearchParams(location.search).get('view')||'dashboard';
+const phoneManagerActivation=portalView==='activate-phone-admin';
 const beneficiaryView=portalView==='beneficiary'||portalView==='beneficiary-register';
 const beneficiaryPath='/rest/v1/hope_beneficiary_requests';
 if(beneficiaryView){
@@ -87,7 +88,7 @@ async function route(){
   document.body.classList.remove('hope-impact-overview');
   q('impactDashboard').hidden=true;
   q('portalDashboardIntro').hidden=false;
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup','phoneManagerActivation','phoneManagerProfile']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
@@ -95,6 +96,10 @@ async function route(){
   q('siteAdminModule').hidden=true;q('siteAdminFrame').removeAttribute('src');
   q('beneficiaryReviewList').replaceChildren();
   q('beneficiaryRequests').replaceChildren();
+  q('phoneManagerCode').textContent='';
+  q('issuePhoneManagerForm').reset();
+  q('phoneManagerProfileForm').reset();
+  q('phoneManagerActivationForm').reset();
   q('siteBackupForm').reset();
   q('siteBackupStatus').textContent='';
   q('beneficiaryRequest').reset();
@@ -111,7 +116,8 @@ async function route(){
       q('embeddedMessage').textContent='سجّل الدخول بحساب المدير أو المطوّر لفتح المحادثة.';
       q('embeddedAccess').hidden=false;
     } else {
-      q('signedOut').hidden=false;
+      q('signedOut').hidden=phoneManagerActivation;
+      q('phoneManagerActivation').hidden=!phoneManagerActivation;
       if(portalView==='beneficiary-register') q('signupForm').hidden=false;
     }
     return;
@@ -140,6 +146,7 @@ async function route(){
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
   if(role==='admin') links.push(['backup','النسخ الاحتياطي'],['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin'&&session.user?.email?.endsWith('@hope-phone.invalid')) links.push(['phone-profile','حسابي']);
   if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
   if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
@@ -162,6 +169,13 @@ async function route(){
     q('adminLink').hidden=true;
     if(Object.hasOwn(siteModules,portalView)){const [section,label]=siteModules[portalView];q('siteAdminTitle').textContent=label;q('siteAdminModule').hidden=false;q('siteAdminFrame').src='/?admin-embed=1&section='+encodeURIComponent(section);}
     if(portalView==='accounts') await listGrants();
+    if(portalView==='phone-profile'){
+      const user=await secured('/auth/v1/user');
+      if(user?.email?.endsWith('@hope-phone.invalid')){
+        q('phoneManagerProfileForm').elements.name.value=user.user_metadata?.full_name||'';
+        q('phoneManagerProfile').hidden=false;
+      }
+    }
     if(portalView==='backup') q('siteBackup').hidden=false;
     if(portalView==='audit'){
       q('managementAudit').hidden=false;
@@ -318,9 +332,45 @@ bindCaseForm('casePhotoForm',async ({portrait})=>{
   q('caseStatus').textContent='تم حفظ الصورة الشخصية.';
   if(activeCase===id) await showCaseProfile(id);
 });
+function localManagerPhone(value){
+  const number=normalizeDigits(value).replace(/[\s()-]/g,'').replace(/^\+?9705/,'05');
+  return /^05[0-9]{8}$/.test(number)?number:'';
+}
+function managerAlias(number){return number+'@hope-phone.invalid';}
+function validManagerPassword(value){
+  return value.length>=12&&new TextEncoder().encode(value).length<=72&&/[0-9]/.test(value)&&/[^0-9]/.test(value);
+}
+bind('issuePhoneManagerForm',async ({phone})=>{
+  const number=localManagerPhone(phone);
+  q('phoneManagerCode').textContent='';
+  if(!number){say('أدخل رقم هاتف محليًا صحيحًا.');return;}
+  const code=await secured('/rest/v1/rpc/hope_issue_manager_activation',{method:'POST',body:{manager_phone:number}});
+  q('phoneManagerCode').textContent=code;
+},'تعذّر إصدار الرمز. تحقق من الرقم وأن الحساب بانتظار التفعيل.');
+bind('phoneManagerActivationForm',async ({phone,name,code,password,confirmation})=>{
+  const number=localManagerPhone(phone);
+  if(!number||password!==confirmation||!validManagerPassword(password)){
+    say('تحقق من الرقم وتطابق كلمة المرور. اختر 12 خانة على الأقل تتضمن حروفًا أو رموزًا وأرقامًا.');
+    return;
+  }
+  await call('/rest/v1/rpc/hope_activate_phone_manager',{method:'POST',body:{
+    manager_phone:number,setup_code:code.trim().toLowerCase(),new_password:password,display_name:name
+  }});
+  const result=await call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:managerAlias(number),password}});
+  saveSession(result);
+  location.replace('/login.html?view=dashboard');
+},'تعذّر التفعيل. تحقق من الرمز وصلاحيته، أو جرّب تسجيل الدخول إذا اكتمل التفعيل.');
+bind('phoneManagerProfileForm',async ({name,password})=>{
+  if(password&&!validManagerPassword(password)){say('كلمة المرور الجديدة تحتاج 12 خانة على الأقل، مع أرقام وحروف أو رموز.');return;}
+  await secured('/auth/v1/user',{method:'PUT',body:{data:{full_name:name.trim()},...(password?{password}:{})}});
+  q('phoneManagerProfileForm').elements.password.value='';
+  say('تم حفظ بيانات الحساب.');
+},'تعذّر حفظ بيانات الحساب.');
 bind('loginForm',async data=>{
   const value=data.identity.trim();
-  const identity=value.includes('@')?{email:value.toLowerCase()}:{phone:value};
+  const number=localManagerPhone(value);
+  const identity=value.includes('@')?{email:value.toLowerCase()}:
+    number&&!beneficiaryView?{email:managerAlias(number)}:{phone:value};
   const result=await call('/auth/v1/token?grant_type=password',{method:'POST',body:{...identity,password:data.password}});
   saveSession(result);
   q('loginForm').reset();
@@ -531,7 +581,7 @@ async function start(){
   if(embeddedChat) return;
   const settings=await call('/auth/v1/settings');
   q('googleLogin').hidden=beneficiaryView||!settings.external?.google;
-  if(!beneficiaryView&&settings.external?.phone) q('identityLabel').textContent='البريد الإلكتروني أو الهاتف الدولي';
+  if(!beneficiaryView) q('identityLabel').textContent='البريد الإلكتروني أو رقم الهاتف';
   q('signupToggle').hidden=!!settings.disable_signup;
   if(settings.disable_signup) q('signupForm').hidden=true;
   if(beneficiaryView&&settings.disable_signup&&!session) say('إنشاء الحسابات متوقف مؤقتًا. يمكنك تسجيل الدخول بحسابك الحالي.');

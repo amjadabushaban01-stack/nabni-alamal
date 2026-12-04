@@ -20,7 +20,7 @@
 </style>
 <link rel="stylesheet" href="/impact-dashboard.css?v=4">
 <script src="/impact-dashboard.js?v=3" defer></script>
-<script src="/staff-login.js?v=impact.1" defer></script>
+<script src="/staff-login.js?v=phone-manager.1" defer></script>
 </head>
 <body>
 <header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
@@ -68,6 +68,27 @@
 <label><span id="signupEmailLabel">البريد المعتمد</span><input name="email" type="email" required autocomplete="email" dir="ltr"></label>
 <label>اختر كلمة مرور<input name="password" type="password" minlength="10" maxlength="128" required autocomplete="new-password"></label>
 <div class="buttons"><button>إرسال رابط تأكيد البريد</button><button id="generateBeneficiaryPassword" type="button" class="alt" hidden>اقتراح كلمة مرور</button></div>
+</form>
+</section>
+<section id="phoneManagerActivation" hidden>
+<h1>تفعيل حساب المدير</h1>
+<p>أدخل رمز التفعيل الذي سلّمته لك إدارة الجمعية واختر كلمة مرور خاصة بك.</p>
+<form id="phoneManagerActivationForm">
+<label>رقم الهاتف<input name="phone" dir="ltr" inputmode="tel" autocomplete="username" required></label>
+<label>الاسم<input name="name" autocomplete="name" minlength="3" maxlength="100" required></label>
+<label>رمز التفعيل<input name="code" dir="ltr" autocomplete="one-time-code" maxlength="32" required></label>
+<label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+<label>تأكيد كلمة المرور<input name="confirmation" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+<button>تفعيل حساب المدير والدخول</button>
+</form>
+<p><a href="/login.html">العودة لتسجيل الدخول</a></p>
+</section>
+<section id="phoneManagerProfile" hidden>
+<h2>بيانات الحساب</h2>
+<form id="phoneManagerProfileForm">
+<label>الاسم<input name="name" minlength="3" maxlength="100" autocomplete="name" required></label>
+<label>كلمة مرور جديدة (اختياري)<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
+<button>حفظ بيانات الحساب</button>
 </form>
 </section>
 <section id="signedIn" hidden>
@@ -159,6 +180,14 @@
 <ul id="beneficiaryReviewList"></ul>
 </section>
 <section id="accounts" hidden>
+<h2>تفعيل حساب مدير برقم الهاتف</h2>
+<form id="issuePhoneManagerForm">
+<label>رقم هاتف المدير<input name="phone" dir="ltr" inputmode="tel" required></label>
+<button>إنشاء رمز تفعيل مؤقت</button>
+</form>
+<p>الرمز صالح لمرة واحدة خلال 48 ساعة. سلّمه شخصيًا إلى صاحب الرقم.</p>
+<p id="phoneManagerCode" class="status" role="status" dir="ltr"></p>
+<p><a href="/login.html?view=activate-phone-admin">فتح صفحة تفعيل حساب المدير</a></p>
 <h2>اعتماد حسابات الفريق</h2>
 <p>أضف البريد وحدد الدور. بعد اعتماد البريد، يفعّل صاحبه الحساب من صفحة الدخول.</p>
 <form id="grantForm">
