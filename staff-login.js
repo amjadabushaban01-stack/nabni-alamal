@@ -84,7 +84,7 @@ async function listGrants(){
   q('grants').replaceChildren(...rows);
 }
 async function route(){
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview','managementAudit','siteBackup']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
@@ -92,6 +92,8 @@ async function route(){
   q('siteAdminModule').hidden=true;q('siteAdminFrame').removeAttribute('src');
   q('beneficiaryReviewList').replaceChildren();
   q('beneficiaryRequests').replaceChildren();
+  q('siteBackupForm').reset();
+  q('siteBackupStatus').textContent='';
   q('beneficiaryRequest').reset();
   q('beneficiarySubmitStatus').textContent='';
   if(beneficiaryView) syncBeneficiaryProgram();
@@ -134,7 +136,7 @@ async function route(){
   q('beneficiaryAccountLink').hidden=Boolean(role);
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
-  if(role==='admin') links.push(['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin') links.push(['backup','النسخ الاحتياطي'],['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
   if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
   if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
@@ -154,6 +156,7 @@ async function route(){
     q('adminLink').hidden=true;
     if(Object.hasOwn(siteModules,portalView)){const [section,label]=siteModules[portalView];q('siteAdminTitle').textContent=label;q('siteAdminModule').hidden=false;q('siteAdminFrame').src='/?admin-embed=1&section='+encodeURIComponent(section);}
     if(portalView==='accounts') await listGrants();
+    if(portalView==='backup') q('siteBackup').hidden=false;
     if(portalView==='audit'){
       q('managementAudit').hidden=false;
       await loadManagementAudit().catch(()=>say('تعذّر تحميل سجل العمليات.'));
@@ -717,6 +720,69 @@ q('generateBeneficiaryPassword').onclick=()=>{
   field.select();
 };
 start().catch(()=>{if(!embeddedChat) q('signedOut').hidden=false;say('تعذّر إكمال الاتصال. حدّث الصفحة للمحاولة مجددًا.');});
+
+const backupEncoder=new TextEncoder();
+async function encryptSiteBackup(data, phrase){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const iterations=600000;
+  const secret=await crypto.subtle.importKey('raw',backupEncoder.encode(phrase),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},
+    secret,{name:'AES-GCM',length:256},false,['encrypt']);
+  const header=backupEncoder.encode(JSON.stringify({
+    format:'hope-site-encrypted-v1',salt:Array.from(salt),iv:Array.from(iv),iterations
+  })+'\n');
+  const payload=backupEncoder.encode(JSON.stringify(data));
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header},key,payload);
+  return new Blob([header,encrypted],{type:'application/octet-stream'});
+}
+function encodeBackupFile(blob){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(reader.error);
+    reader.onload=()=>resolve(reader.result.split(',',2)[1]);
+    reader.readAsDataURL(blob);
+  });
+}
+function reportSiteBackup(message){q('siteBackupStatus').textContent=message;}
+bind('siteBackupForm',async ({phrase,confirmation})=>{
+  if(phrase.length<16||phrase!==confirmation){reportSiteBackup('أدخل عبارة من 16 خانة على الأقل وتأكد من تطابقها.');return;}
+  q('siteBackupForm').reset();
+  reportSiteBackup('جارٍ تجهيز السجلات والملفات الخاصة…');
+  let backup;
+  try {
+    backup=await secured('/rest/v1/rpc/hope_export_site_backup',{method:'POST',body:{}});
+  } catch(error){
+    if(error.code==='54000'){reportSiteBackup('حجم النسخة يتجاوز حد المتصفح. استخدم أداة النسخ من الخادم.');return;}
+    throw error;
+  }
+  let total=0;
+  for(const [index,file] of backup.files.entries()){
+    if(!session||q('siteBackup').hidden)return;
+    reportSiteBackup('جارٍ تنزيل الملفات الخاصة ('+(index+1)+' / '+backup.files.length+')…');
+    const path=file.path.split('/').map(encodeURIComponent).join('/');
+    const signed=await secured(portraitPath+'/sign/hope-private/'+path,{method:'POST',body:{expiresIn:60}});
+    const response=await fetch(supabaseUrl+'/storage/v1'+signed.signedURL,{cache:'no-store'});
+    if(!response.ok)throw Error('Private file unavailable');
+    const blob=await response.blob();
+    total+=blob.size;
+    if(total>40000000){reportSiteBackup('حجم الصور تجاوز حد المتصفح. استخدم أداة النسخ من الخادم.');return;}
+    file.content_type=blob.type;
+    file.content_base64=await encodeBackupFile(blob);
+  }
+  reportSiteBackup('جارٍ تشفير النسخة…');
+  const blob=await encryptSiteBackup(backup,phrase);
+  if(!session||q('siteBackup').hidden)return;
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='nabni-alamal-'+new Date(backup.created_at).toISOString().slice(0,10)+'.hopebackup';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  reportSiteBackup('تم تجهيز النسخة المشفّرة وطلب تنزيلها. تحقق من مجلد التنزيلات.');
+},'تعذّر إنشاء النسخة. تحقّق من اتصالك وصلاحية حساب المدير، ثم حاول مجددًا.',reportSiteBackup);
 
 const auditTables={
   hope_cases:'الكفالات',hope_beneficiary_requests:'طلبات المستفيدين',hope_staff:'الموظفون',

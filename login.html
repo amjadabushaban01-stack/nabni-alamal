@@ -18,7 +18,7 @@
 .applicationDetails dd{margin:0 0 6px;white-space:pre-wrap}
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
-<script src="/staff-login.js?v=22.1" defer></script>
+<script src="/staff-login.js?v=backup.1" defer></script>
 </head>
 <body>
 <header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
@@ -101,6 +101,20 @@
 <h2>طلباتي</h2>
 <button type="button" id="refreshBeneficiaryRequests" class="alt">تحديث حالة الطلبات</button>
 <ul id="beneficiaryRequests"></ul>
+</section>
+<section id="siteBackup" hidden>
+<h2>النسخ الاحتياطي</h2>
+<p><a class="action" href="https://github.com/amjadabushaban01-stack/nabni-alamal/archive/refs/heads/main.zip">تنزيل ملفات الموقع</a></p>
+<h3>تنزيل البيانات والصور الخاصة</h3>
+<p>اختر عبارة تشفير طويلة واحفظها في مكان منفصل. تحتاجها لفتح الملف على جهازك.</p>
+<form id="siteBackupForm" autocomplete="off">
+<label>عبارة التشفير<input name="phrase" type="password" minlength="16" maxlength="256" required autocomplete="new-password"></label>
+<label>تأكيد عبارة التشفير<input name="confirmation" type="password" minlength="16" maxlength="256" required autocomplete="new-password"></label>
+<button>تشفير النسخة وتنزيلها</button>
+</form>
+<p id="siteBackupStatus" class="status" role="status"></p>
+<p>النسخة تشمل سجلات التطبيق وملفات الحاوية الخاصة. للنسخة الكاملة التي تشمل نظام حسابات الدخول ومخطط القاعدة، استخدم أداة الخادم.</p>
+<p><a href="https://github.com/amjadabushaban01-stack/nabni-alamal/blob/main/docs/backup-restore-ar.md">دليل فتح النسخة واستعادتها</a></p>
 </section>
 <section id="managementAudit" hidden>
 <h2>سجل العمليات</h2>
