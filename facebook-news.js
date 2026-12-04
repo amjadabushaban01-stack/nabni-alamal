@@ -98,3 +98,45 @@
       : 'يمكنك متابعة المنشورات من صفحة المهندس هشام على فيسبوك.';
   });
 })();
+
+(() => {
+  const projects = document.getElementById('hopeProjects');
+  if (!projects) return;
+
+  const style = document.createElement('style');
+  style.textContent = '.campaignPhoto{display:block;margin:0 0 12px}.campaignPhoto img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px}.campaignPhoto figcaption{font-size:.85em;line-height:1.5;margin-top:4px;color:#376080}';
+  document.head.append(style);
+
+  function addProjectPhotos(sources) {
+    for (const card of projects.querySelectorAll('.newtile')) {
+      const title = card.querySelector('h3')?.textContent.trim();
+      const artwork = card.querySelector('.campaignArt');
+      if (!artwork || !Object.hasOwn(sources, title)) continue;
+      const photo = sources[title];
+      const figure = document.createElement('figure');
+      figure.className = 'campaignPhoto';
+      const link = document.createElement('a');
+      link.href = photo.source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const image = document.createElement('img');
+      image.loading = 'lazy';
+      image.alt = photo.caption;
+      image.src = photo.image;
+      image.addEventListener('error', () => figure.replaceWith(artwork), {once:true});
+      const caption = document.createElement('figcaption');
+      caption.textContent = photo.caption;
+      link.append(image, caption);
+      figure.append(link);
+      artwork.replaceWith(figure);
+    }
+  }
+
+  fetch('/campaign-media/sources.json').then(response => {
+    if (!response.ok) throw Error('Campaign photos unavailable');
+    return response.json();
+  }).then(sources => {
+    addProjectPhotos(sources);
+    new MutationObserver(() => addProjectPhotos(sources)).observe(projects, {childList:true});
+  }).catch(() => {});
+})();
