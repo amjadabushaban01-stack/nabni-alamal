@@ -12,26 +12,28 @@
 <script src="/staff-login.js" defer></script>
 </head>
 <body>
-<header><strong>نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
+<header><strong id="portalBrand">نبني الأمل | الإدارة المركزية</strong><a href="/">موقع الجمعية</a></header>
 <main><nav id="portalNavigation" aria-label="أقسام الإدارة" hidden></nav><section id="portalDashboard" hidden><h2>لوحة الإدارة | HOPE PRO</h2><p>اختر القسم المطلوب من القائمة الجانبية. لكل قسم رابط مستقل وسجلاته الخاصة وفق صلاحيات حسابك.</p></section>
 <p id="notice" class="status" role="status"></p>
 <section id="signedOut" hidden>
-<h1>تسجيل الدخول</h1>
-<p>استخدم الحساب المعتمد لك لدى الإدارة. تظهر لك الصفحة المخصصة لدورك بعد الدخول.</p>
+<h1 id="loginHeading">تسجيل الدخول</h1>
+<p id="loginInstructions">استخدم الحساب المعتمد لك لدى الإدارة. تظهر لك الصفحة المخصصة لدورك بعد الدخول.</p>
+<p id="beneficiaryEntry"><a href="/login.html?view=beneficiary">تسجيل ودخول المستفيدين</a></p>
 <form id="loginForm">
 <label><span id="identityLabel">البريد الإلكتروني</span><input name="identity" autocomplete="username" required dir="ltr" maxlength="254"></label>
 <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
 <div class="buttons"><button>دخول</button><button id="signupToggle" type="button" class="alt">تفعيل حساب بالبريد</button><button id="googleLogin" type="button" class="alt" hidden>الدخول باستخدام Google</button></div>
 </form>
 <form id="signupForm" hidden style="max-width:550px">
-<label>البريد المعتمد<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
+<label><span id="signupEmailLabel">البريد المعتمد</span><input name="email" type="email" required autocomplete="email" dir="ltr"></label>
 <label>اختر كلمة مرور<input name="password" type="password" minlength="10" maxlength="128" required autocomplete="new-password"></label>
-<button>إرسال رابط تأكيد البريد</button>
+<div class="buttons"><button>إرسال رابط تأكيد البريد</button><button id="generateBeneficiaryPassword" type="button" class="alt" hidden>اقتراح كلمة مرور</button></div>
 </form>
 </section>
 <section id="signedIn" hidden>
 <h1 id="roleTitle"></h1>
 <p id="roleDescription"></p>
+<p id="beneficiaryAccountLink" hidden><a href="/login.html?view=beneficiary">فتح بوابة المستفيدين</a></p>
 <div class="buttons"><a id="adminLink" class="action" href="/#staff-admin" hidden>فتح لوحة إدارة الموقع</a><button id="logout" type="button" class="alt">تسجيل الخروج</button></div>
 </section>
 <section id="sponsorshipCases" hidden>
@@ -73,6 +75,25 @@
 <button>حفظ الصورة</button>
 </form>
 </article>
+</section>
+<section id="beneficiaryPortal" hidden>
+<h2>طلب تسجيل للكفالة</h2>
+<form id="beneficiaryRequest" autocomplete="off">
+<label>البرنامج<select name="kind" required><option>الأيتام</option><option>أبناء المفقودين</option></select></label>
+<label>اسم الطفل الرباعي<input name="child" required minlength="3" maxlength="160"></label>
+<label>رقم هوية الطفل<input name="identity" dir="ltr" inputmode="numeric" required maxlength="9" pattern="[0-9٠-٩۰-۹]{9}"></label>
+<label>اسم ولي الأمر أو الحاضن<input name="guardian" required minlength="3" maxlength="160"></label>
+<label>هاتف ولي الأمر<input name="phone" type="tel" dir="ltr" required maxlength="24"></label>
+<button>إرسال الطلب للمراجعة</button>
+</form>
+<h2>طلباتي</h2>
+<button type="button" id="refreshBeneficiaryRequests" class="alt">تحديث حالة الطلبات</button>
+<ul id="beneficiaryRequests"></ul>
+</section>
+<section id="beneficiaryReview" hidden>
+<h2>طلبات المستفيدين الجديدة</h2>
+<p>إحالة الطلب تضيف استمارة قيد المراجعة إلى سجل الكفالات.</p>
+<ul id="beneficiaryReviewList"></ul>
 </section>
 <section id="accounts" hidden>
 <h2>اعتماد حسابات الفريق</h2>

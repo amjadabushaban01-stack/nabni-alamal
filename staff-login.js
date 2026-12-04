@@ -19,6 +19,18 @@ let chatRequest=0;
 let chatStorageKey=null;
 let chatContext;
 const portalView=new URLSearchParams(location.search).get('view')||'dashboard';
+const beneficiaryView=portalView==='beneficiary';
+const beneficiaryPath='/rest/v1/hope_beneficiary_requests';
+if(beneficiaryView){
+  document.title='بوابة المستفيدين | نبني الأمل';
+  q('portalBrand').textContent='نبني الأمل | بوابة المستفيدين';
+  q('loginHeading').textContent='دخول المستفيدين';
+  q('loginInstructions').textContent='سجّل الدخول بالبريد الإلكتروني، أو أنشئ حسابًا جديدًا لتقديم طلب ومتابعته.';
+  q('beneficiaryEntry').hidden=true;
+  q('signupToggle').textContent='إنشاء حساب جديد';
+  q('signupEmailLabel').textContent='البريد الإلكتروني';
+  q('generateBeneficiaryPassword').hidden=false;
+}
 const embeddedChat=portalView==='chat';
 const siteModules={"site-content":["manage","إدارة الأخبار والوسائط"],"site-design":["builder","محرر الموقع والأقسام"],"site-settings":["settings","إعدادات الموقع"],"site-import":["import","استيراد أرشيف فيسبوك"],"site-ai":["ai","استوديو المحتوى"],"site-campaigns":["hopeAdmin","الحملات والتقارير"],"site-tasks":["hopeTasks","المهام والتكليفات"],"site-team":["hr","إدارة الفريق"],"site-org":["organization","الهيكل التنظيمي"],"legacy-cases":["hfArchive","الأرشيف المحلي القديم"],"legacy-attendance":["attendance","الدوام المحلي القديم"]};
 const caseKind=({orphans:'الأيتام',missing:'أبناء المفقودين'})[portalView];
@@ -34,7 +46,8 @@ async function call(path,{method='GET',body,token,preferences}={}){
     apikey:publishableKey,...(token?{Authorization:'Bearer '+token}:{}),
     ...(body?{'Content-Type':body instanceof Blob?body.type:'application/json'}:{}),...(preferences?{Prefer:preferences}:{})
   },body:body instanceof Blob?body:body?JSON.stringify(body):undefined});
-  const data=response.status===204?null:await response.json();
+  const payload=await response.text();
+  const data=payload?JSON.parse(payload):null;
   if(!response.ok) throw Object.assign(Error('تعذّر تنفيذ الطلب.'),{status:response.status,code:data?.error_code||data?.code||data?.error});
   return data;
 }
@@ -71,12 +84,15 @@ async function listGrants(){
   q('grants').replaceChildren(...rows);
 }
 async function route(){
-  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases']) q(id).hidden=true;
+  for(const id of ['signedOut','signedIn','accounts','technical','adminLink','development-chat','sponsorshipCases','beneficiaryPortal','beneficiaryReview']) q(id).hidden=true;
   q('embeddedAccess').hidden=true;
   q('portalNavigation').hidden=true;
   q('portalNavigation').replaceChildren();
   q('portalDashboard').hidden=true;
   q('siteAdminModule').hidden=true;q('siteAdminFrame').removeAttribute('src');
+  q('beneficiaryReviewList').replaceChildren();
+  q('beneficiaryRequests').replaceChildren();
+  q('beneficiaryRequest').reset();
   q('caseEntry').reset();
   q('caseSearch').reset();
   q('caseRecords').replaceChildren();
@@ -88,6 +104,14 @@ async function route(){
       q('embeddedMessage').textContent='سجّل الدخول بحساب المدير أو المطوّر لفتح المحادثة.';
       q('embeddedAccess').hidden=false;
     } else q('signedOut').hidden=false;
+    return;
+  }
+  if(beneficiaryView){
+    q('roleTitle').textContent='حساب المستفيد';
+    q('roleDescription').textContent='قدّم طلب التسجيل وتابع قرار الإدارة.';
+    q('signedIn').hidden=false;
+    q('beneficiaryPortal').hidden=false;
+    await listBeneficiaryRequests().catch(()=>say('تعذّر تحميل طلباتك. حاول تحديث القائمة.'));
     return;
   }
   const role=await secured('/rest/v1/rpc/hope_activate_access',{method:'POST',body:{}});
@@ -102,9 +126,10 @@ async function route(){
     return;
   }
   q('signedIn').hidden=false;
+  q('beneficiaryAccountLink').hidden=Boolean(role);
   const links=[['dashboard','الرئيسية']];
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
-  if(role==='admin') links.push(['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
+  if(role==='admin') links.push(['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
   if(role==='admin')for(const [key,value] of Object.entries(siteModules))links.push([key,value[1]]);
   if(role==='admin'||role==='developer') links.push(['technical','التطوير'],['chat-full','مساعد التطوير']);
   for(const [key,label] of links){const link=document.createElement('a');link.href='/login.html?view='+key;link.textContent=label;if(key===portalView)link.setAttribute('aria-current','page');q('portalNavigation').append(link)}
@@ -114,7 +139,7 @@ async function route(){
   document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:role}));
   hopeExtendedTools(role);
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
-  q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
+  q('roleDescription').textContent=roles[role]?.[1]||'إذا كنت مستفيدًا، افتح بوابة المستفيدين. لتفعيل حساب فريق، اطلب من المدير اعتماد بريدك.';
   if(role==='admin'||role==='caseworker'){
     caseCanEdit=role==='admin';
     if(caseKind){q('sponsorshipCases').hidden=false;q('caseEntry').elements.kind.value=caseKind;q('caseEntry').elements.kind.closest('label').hidden=true;q('caseHeading').textContent='استمارات '+caseKind;listCases().catch(showCaseError);}
@@ -124,6 +149,10 @@ async function route(){
     q('adminLink').hidden=true;
     if(Object.hasOwn(siteModules,portalView)){const [section,label]=siteModules[portalView];q('siteAdminTitle').textContent=label;q('siteAdminModule').hidden=false;q('siteAdminFrame').src='/?admin-embed=1&section='+encodeURIComponent(section);}
     if(portalView==='accounts') await listGrants();
+    if(portalView==='beneficiary-review'){
+      q('beneficiaryReview').hidden=false;
+      await listBeneficiaryRequests(true).catch(()=>say('تعذّر تحميل طلبات المستفيدين.'));
+    }
   }
   if((role==='developer'||role==='admin')&&portalView==='chat-full'){q('development-chat').hidden=false;await openChat();}
   if((role==='developer'||role==='admin')&&portalView==='technical'){
@@ -280,13 +309,15 @@ bind('loginForm',async data=>{
   await route();
 },'تعذّر الدخول. تحقق من بيانات الحساب وتأكيد البريد أولًا.');
 bind('signupForm',async data=>{
-  const redirect=encodeURIComponent(location.origin+'/login.html');
+  const redirect=encodeURIComponent(location.origin+'/login.html'+(beneficiaryView?'?view=beneficiary':''));
+  if(beneficiaryView) sessionStorage.setItem('hope-beneficiary-confirmation','1');
   const result=await call('/auth/v1/signup?redirect_to='+redirect,{method:'POST',body:{email:data.email.trim().toLowerCase(),password:data.password}});
   if(result.access_token){
     saveSession(result);
     await route();
   } else say('إذا كان البريد قابلًا للتفعيل، سيصلك رابط لتأكيده. افحص البريد غير المرغوب فيه.');
   q('signupForm').reset();
+  q('signupForm').elements.password.type='password';
   q('signupForm').hidden=true;
 },'تعذّر بدء تفعيل البريد. تحقق من عنوان البريد وحاول مجددًا.');
 bind('grantForm',async data=>{
@@ -462,7 +493,13 @@ q('googleLogin').onclick=()=>{
 async function start(){
   const fragment=new URLSearchParams(location.hash.slice(1));
   if(fragment.has('access_token')||fragment.has('error')){
-    history.replaceState(null,'',location.pathname);
+    const pendingBeneficiary=sessionStorage.getItem('hope-beneficiary-confirmation');
+    sessionStorage.removeItem('hope-beneficiary-confirmation');
+    if(pendingBeneficiary&&!beneficiaryView&&fragment.get('type')==='signup'){
+      location.replace('/login.html?view=beneficiary'+location.hash);
+      return;
+    }
+    history.replaceState(null,'',location.pathname+location.search);
     if(fragment.has('access_token')){
       const auth={access_token:fragment.get('access_token'),refresh_token:fragment.get('refresh_token')};
       await call('/auth/v1/user',{token:auth.access_token});
@@ -475,10 +512,88 @@ async function start(){
   await route();
   if(embeddedChat) return;
   const settings=await call('/auth/v1/settings');
-  q('googleLogin').hidden=!settings.external?.google;
-  if(settings.external?.phone) q('identityLabel').textContent='البريد الإلكتروني أو الهاتف الدولي';
+  q('googleLogin').hidden=beneficiaryView||!settings.external?.google;
+  if(!beneficiaryView&&settings.external?.phone) q('identityLabel').textContent='البريد الإلكتروني أو الهاتف الدولي';
   q('signupToggle').hidden=!!settings.disable_signup;
+  if(beneficiaryView&&settings.disable_signup&&!session) say('إنشاء الحسابات متوقف مؤقتًا. يمكنك تسجيل الدخول بحسابك الحالي.');
 }
+async function listBeneficiaryRequests(review=false){
+  const root=q(review?'beneficiaryReviewList':'beneficiaryRequests');
+  const params=new URLSearchParams({
+    select:review?'id,kind,identity,child_name,guardian_name,phone':'kind,child_name,decision',
+    order:review?'created_at.asc,id.asc':'created_at.desc,id.desc',
+    limit:'50'
+  });
+  if(review) params.set('decision','eq.pending');
+  else {
+    const user=await secured('/auth/v1/user');
+    params.set('applicant_id','eq.'+user.id);
+  }
+  const rows=await secured(beneficiaryPath+'?'+params);
+  if(!session) return;
+  const decisions={pending:'بانتظار المراجعة',accepted:'أُحيل إلى سجل الكفالات',rejected:'مرفوض'};
+  root.replaceChildren();
+  for(const row of rows){
+    const item=document.createElement('li');
+    item.textContent=[row.child_name,row.kind,review?row.identity:decisions[row.decision]].join(' · ');
+    if(review){
+      item.append(document.createTextNode(' · '+row.guardian_name+' · '+row.phone));
+      const actions=document.createElement('div');
+      actions.className='buttons';
+      for(const [accept,label] of [[true,'إحالة إلى سجل الكفالات'],[false,'رفض الطلب']]){
+        const button=document.createElement('button');
+        button.textContent=label;
+        button.onclick=async()=>{
+          if(!confirm(label+'؟')) return;
+          for(const control of actions.children) control.disabled=true;
+          try {
+            await secured('/rest/v1/rpc/hope_review_beneficiary_request',{method:'POST',body:{request_id:row.id,accept_request:accept}});
+            item.remove();
+            say('تم حفظ القرار.');
+            await listBeneficiaryRequests(true);
+          } catch(error){
+            say(error.code==='23505'?'لهذه الهوية استمارة في السجل. راجعها قبل اتخاذ القرار.':'تعذّر تحديث المراجعة. أعد فتح القائمة.');
+          } finally {
+            for(const control of actions.children) control.disabled=false;
+          }
+        };
+        actions.append(button);
+      }
+      item.append(actions);
+    }
+    root.append(item);
+  }
+  if(!rows.length){
+    const empty=document.createElement('li');
+    empty.textContent=review?'لا توجد طلبات بانتظار المراجعة.':'لا توجد طلبات مسجلة بعد.';
+    root.append(empty);
+  }
+}
+bind('beneficiaryRequest',async data=>{
+  const phone=normalizeDigits(data.phone).replace(/[\s()-]/g,'');
+  if(!/^\+?[0-9]{7,15}$/.test(phone)){say('أدخل رقم هاتف صحيحًا.');return;}
+  try {
+    await secured('/rest/v1/rpc/hope_submit_beneficiary_request',{method:'POST',body:{
+      request_kind:data.kind,request_identity:normalizeDigits(data.identity),
+      request_child:data.child,request_guardian:data.guardian,request_phone:phone
+    }});
+  } catch(error){
+    if(error.code==='23505'){say('سبق أن أرسلت طلبًا لهذه الهوية من حسابك.');return;}
+    throw error;
+  }
+  q('beneficiaryRequest').reset();
+  say('تم إرسال الطلب للمراجعة.');
+  await listBeneficiaryRequests().catch(()=>say('تم إرسال الطلب. حدّث قائمة طلباتك لعرضه.'));
+},'تعذّر إرسال الطلب. تحقّق من تأكيد بريدك والبيانات المدخلة.');
+q('refreshBeneficiaryRequests').onclick=()=>listBeneficiaryRequests().catch(()=>say('تعذّر تحميل طلباتك.'));
+q('generateBeneficiaryPassword').onclick=()=>{
+  const field=q('signupForm').elements.password;
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  field.value='A!7'+Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  field.type='text';
+  field.focus();
+  field.select();
+};
 start().catch(()=>{if(!embeddedChat) q('signedOut').hidden=false;say('تعذّر إكمال الاتصال. حدّث الصفحة للمحاولة مجددًا.');});
 
 async function loadDashboard(role){
