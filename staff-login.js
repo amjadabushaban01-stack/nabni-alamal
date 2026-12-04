@@ -112,6 +112,7 @@ async function route(){
   q('portalDashboard').hidden=portalView!=='dashboard';
   if(portalView==='dashboard') loadDashboard(role);
   document.dispatchEvent(new CustomEvent('hope:portal-role',{detail:role}));
+  hopeExtendedTools(role);
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'اطلب من المدير اعتماد بريدك وتحديد دورك، ثم سجّل الدخول مجددًا.';
   if(role==='admin'||role==='caseworker'){
@@ -505,4 +506,25 @@ async function loadDashboard(role){
  }
  }catch{msg.textContent='تعذر تحميل الإحصائيات. تحقق من الاتصال ثم أعد المحاولة.';}
  const refresh=document.createElement('button');refresh.type='button';refresh.className='alt';refresh.textContent='تحديث الإحصائيات';refresh.style.marginTop='12px';refresh.onclick=()=>loadDashboard(role);panel.append(refresh);
+}
+
+function hopeExtendedTools(role){
+ document.getElementById('hopeExtended')?.remove();
+ if(role!=='admin')return;
+ const view=portalView;
+ if(!['dashboard','orphans','missing'].includes(view))return;
+ const root=view==='dashboard'?q('portalDashboard'):q('sponsorshipCases');
+ const panel=document.createElement('div');panel.id='hopeExtended';panel.style.cssText='padding:14px;margin-top:16px;border:1px solid #d8e5f2;border-radius:12px';
+ const heading=document.createElement('h3');heading.textContent=view==='dashboard'?'أدوات الإدارة والتقارير':'تصدير ومراسلة';panel.append(heading);
+ const status=document.createElement('p');status.setAttribute('role','status');panel.append(status);
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=label;b.style.margin='4px';b.onclick=async()=>{b.disabled=true;try{await fn();}catch{status.textContent='تعذر تنفيذ العملية. تحقق من الاتصال والصلاحيات.';}finally{b.disabled=false;}};panel.append(b);return b;};
+ const download=(data,name,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);};
+ const all=async(path,filter={})=>{const rows=[];for(let offset=0;;offset+=500){const params=new URLSearchParams({select:'*',order:'id.asc',limit:'500',offset:String(offset),...filter});const batch=await secured(path+'?'+params);if(!Array.isArray(batch))throw Error();rows.push(...batch);if(batch.length<500)return rows;}};
+ if(view!=='dashboard'){
+ button('تصدير كشف Excel (CSV)',async()=>{if(!confirm('هذا الكشف يحتوي بيانات شخصية. احفظه في مكان آمن. متابعة؟'))return;const rows=await all(casePath,{kind:'eq.'+caseKind});const fields=Object.keys(profileLabels).filter(k=>k!=='kind');const quote=v=>{let a=String(v??'');if(/^[=+@\-\t\r]/.test(a))a="'"+a;return '"'+a.replace(/"/g,'""')+'"';};const header=fields.map(k=>profileLabels[k]).concat('الحالة','الصورة مرفقة');const lines=[header,...rows.map(r=>fields.map(k=>k==='identity'?r.identity:r.data?.[k]).concat(caseStates[r.status]||r.status,r.photo_path?'نعم':'لا'))].map(row=>row.map(quote).join(',')).join('\r\n');download('\uFEFF'+lines,'hope-cases-'+view+'.csv','text/csv;charset=utf-8');status.textContent='تم تجهيز الكشف. الصور ليست مضمّنة في CSV.';});
+ button('مراسلة ولي الأمر عبر واتساب',()=>{if(!activeRecord){status.textContent='افتح ملف المستفيد أولاً.';return;}const raw=normalizeDigits(String(activeRecord.data?.phone||'')).replace(/[\s()+-]/g,'');if(!/^[1-9][0-9]{8,14}$/.test(raw)){status.textContent='يلزم رقم هاتف دولي صحيح في الملف.';return;}window.open('https://wa.me/'+raw+'?text='+encodeURIComponent('السلام عليكم، معكم إدارة نبني الأمل. نرجو التواصل معنا بخصوص طلبكم.'),'_blank','noopener,noreferrer');});
+ }else{
+ button('تنزيل تقرير إحصائي إداري',async()=>{const tables=['camps','attendance','diaries','payroll','deliveries'];const out={version:'V22-preparation',generated_at:new Date().toISOString(),counts:{}};for(const key of tables){const rows=await all('/rest/v1/hope_'+key+'_v14',{select:'id'});out.counts[key]=rows.length;}const cases=await all(casePath,{select:'kind,status'});out.counts.cases=cases.length;out.counts.by_kind={};out.counts.by_status={};for(const c of cases){out.counts.by_kind[c.kind]=(out.counts.by_kind[c.kind]||0)+1;out.counts.by_status[c.status]=(out.counts.by_status[c.status]||0)+1;}download(JSON.stringify(out,null,2),'hope-management-summary.json','application/json');status.textContent='تم تجهيز تقرير إحصائي دون بيانات شخصية. ليس نسخة احتياطية كاملة.';});
+ }
+ root.append(panel);
 }
