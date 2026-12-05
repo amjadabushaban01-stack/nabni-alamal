@@ -19,7 +19,7 @@
 .applicationDetails img{display:block;max-width:min(100%,190px);height:auto;border-radius:8px}
 </style>
 <link rel="stylesheet" href="/impact-dashboard.css?v=4">
-<script src="/impact-dashboard.js?v=3" defer></script>
+<script src="/impact-dashboard.js?v=4" defer></script>
 <script src="/staff-login.js?v=relief-reports.1" defer></script>
 <script src="/relief-reports.js?v=1" defer></script>
 </head>
@@ -33,6 +33,14 @@
   </div>
   <p id="impactStatus" class="status" role="status"></p>
   <div class="impact-cards" id="impactCards"></div>
+  <section class="impact-social" aria-labelledby="impactOnlineTitle">
+    <div class="impact-social-title"><h2 id="impactOnlineTitle">المتصلون الآن</h2></div>
+    <div class="impact-social-kpi">
+      <strong id="impactOnlineCount">—</strong>
+      <small>زوار الموقع النشطون خلال آخر دقيقتين</small>
+    </div>
+    <p id="impactOnlineStatus" class="impact-social-status" role="status"></p>
+  </section>
   <section class="impact-social" aria-labelledby="impactFacebookTitle">
     <div class="impact-social-title">
       <div><h2 id="impactFacebookTitle">إحصائيات فيسبوك</h2><a href="https://www.facebook.com/engheshamghouff" target="_blank" rel="noopener noreferrer">صفحة المهندس هشام ↗</a></div>

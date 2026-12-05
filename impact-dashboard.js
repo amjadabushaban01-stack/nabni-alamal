@@ -124,6 +124,7 @@ function openImpactDashboard(){
     }
   }
   period.onchange=refresh;
+  refreshOnlineVisitors();
   openFacebookMetrics(root);
   refresh();
 }
@@ -174,3 +175,30 @@ function openFacebookMetrics(root){
   period.onchange=refresh;
   refresh();
 }
+
+let onlineVisitorsPending = false;
+
+async function refreshOnlineVisitors() {
+  if (onlineVisitorsPending || !session || q('impactDashboard').hidden ||
+      document.visibilityState !== 'visible') return;
+
+  const status = q('impactOnlineStatus');
+  const count = q('impactOnlineCount');
+  const currentUser = session.user?.id;
+  onlineVisitorsPending = true;
+  try {
+    const result = await secured('/rest/v1/rpc/hope_online_visitor_count', {method:'POST', body:{}});
+    if (!session || session.user?.id !== currentUser || q('impactDashboard').hidden) return;
+    if (!Number.isSafeInteger(result) || result < 0) throw Error();
+    count.textContent = impactNumbers.format(result);
+    status.textContent = '';
+  } catch {
+    count.textContent = '—';
+    status.textContent = 'تعذّر تحديث عدد المتصلين.';
+  } finally {
+    onlineVisitorsPending = false;
+  }
+}
+
+document.addEventListener('visibilitychange', refreshOnlineVisitors);
+setInterval(refreshOnlineVisitors, 30000);
