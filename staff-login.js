@@ -8,6 +8,7 @@ const roles={
   secretary:['السكرتير','تم اعتماد دخولك بصفة سكرتير. ربط سجل الدوام والمهام المشترك ببوابة Render قيد التطوير.'],
   employee:['الموظف','تم اعتماد حسابك. ستظهر السجلات المخصّصة لك عند ربطها بالبوابة.'],
   developer:['مطوّر الموقع','استخدم مساحة التطوير لحفظ ملاحظات الإصدار ومتابعة التغييرات التقنية.'],
+  deputy:['نائب المدير','تابع سجل الحضور والغياب واستمارات الأيتام.'],
   caseworker:['موظف الكفالات','تم اعتماد دخولك بصفة موظف الكفالات.'],
   publisher:['ناشر المحتوى','تم اعتماد دخولك بصفة ناشر محتوى.'],
   finance:['المحاسب','تم اعتماد دخولك بصفة محاسب.']
@@ -144,6 +145,7 @@ async function route(){
   q('signedIn').hidden=false;
   q('beneficiaryAccountLink').hidden=Boolean(role);
   const links=[['dashboard','الرئيسية']];
+  if(role==='deputy') links.push(['attendance','الحضور والغياب'],['orphans','الأيتام']);
   if(role==='admin'||role==='caseworker') links.push(['orphans','الأيتام'],['missing','أبناء المفقودين']);
   if(role==='admin') links.push(['relief-reports','تقارير المشاريع الإغاثية'],['backup','النسخ الاحتياطي'],['audit','سجل العمليات'],['beneficiary-review','طلبات المستفيدين'],['bulk-import','استيراد الاستمارات'],['camps','المخيمات'],['attendance','الحضور والغياب'],['diaries','اليوميات'],['payroll','الرواتب والسلف'],['deliveries','تسليم المساعدات'],['accounts','حسابات الفريق']);
   if(role==='admin'&&session.user?.email?.endsWith('@hope-phone.invalid')) links.push(['phone-profile','حسابي']);
@@ -160,7 +162,7 @@ async function route(){
   hopeExtendedTools(role);
   q('roleTitle').textContent=roles[role]?.[0]||'حساب بانتظار الاعتماد';
   q('roleDescription').textContent=roles[role]?.[1]||'إذا كنت مستفيدًا، افتح بوابة المستفيدين. لتفعيل حساب فريق، اطلب من المدير اعتماد بريدك.';
-  if(role==='admin'||role==='caseworker'){
+  if(role==='admin'||role==='caseworker'||(role==='deputy'&&portalView==='orphans')){
     caseCanEdit=role==='admin';
     if(caseKind){q('sponsorshipCases').hidden=false;q('caseEntry').elements.kind.value=caseKind;q('caseEntry').elements.kind.closest('label').hidden=true;q('caseHeading').textContent='استمارات '+caseKind;listCases().catch(showCaseError);}
   }
