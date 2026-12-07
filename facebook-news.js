@@ -24,38 +24,56 @@
   fullArchive.style.cssText='display:inline-block;margin-block:10px;color:#12558c;font-weight:700';
   anchor.before(fullArchive,status,list);
   let posts = [];
+  const featuredReels = new Map([
+    ['1864230258146903', 'دعوة لدعم مبادرات إطعام الأسر في غزة'],
+    ['1654017889804079', 'خيمة ومساعدات غذائية وصحية لأيتام غزة'],
+    ['1656900372553934', 'مأوى لأسرة نازحة في غزة بدعم من مصر']
+  ]);
+
+  function videoFrame(post, title) {
+    const frame = document.createElement('iframe');
+    frame.title = title;
+    frame.loading = 'lazy';
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(post.permalink_url) + '&show_text=false&width=500';
+    return frame;
+  }
 
   function card(post, showText = true) {
     const article = document.createElement('article');
     article.className = 'tile hopeFbCard';
+    const reelId = new URL(post.permalink_url).pathname.match(/^\/reel\/(\d+)\/?$/)?.[1];
+    const title = featuredReels.get(reelId);
     const date = document.createElement('span');
     date.className = 'tag';
-    date.textContent = (post.video ? 'فيديو · ' : '') + post.created_time.slice(0,10);
+    date.textContent = title ? 'فيديو' : (post.video ? 'فيديو · ' : '') + post.created_time.slice(0,10);
     article.append(date);
-    if (post.full_picture) {
+    if (title) {
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      article.append(heading);
+    }
+    const cover = title ? '/facebook-media/' + reelId + '.webp' : post.full_picture;
+    if (cover) {
       const image = document.createElement('img');
       image.loading = 'lazy';
-      image.alt = 'صورة من صفحة المهندس هشام';
+      image.alt = title || 'صورة من صفحة المهندس هشام';
       image.referrerPolicy = 'no-referrer';
       image.onerror = () => {
         const fallback = feed.fallbackPhoto(post.id);
         if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
         else image.remove();
       };
-      image.src = post.full_picture;
+      image.src = cover;
       article.append(image);
     }
-    if (post.video) {
+    if (title && showText) {
+      article.append(videoFrame(post, title));
+    } else if (post.video) {
       const button = document.createElement('button');
       button.textContent = 'تشغيل الفيديو';
-      button.onclick = () => {
-        const frame = document.createElement('iframe');
-        frame.title = 'فيديو من صفحة المهندس هشام';
-        frame.allow = 'autoplay; encrypted-media; picture-in-picture';
-        frame.allowFullscreen = true;
-        frame.src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(post.permalink_url) + '&show_text=false&width=500';
-        button.replaceWith(frame);
-      };
+      button.onclick = () => button.replaceWith(videoFrame(post, title || 'فيديو من صفحة المهندس هشام'));
       article.append(button);
     }
     if (showText) {
