@@ -9,6 +9,90 @@ let deputyAttendance=false;
 async function activate(role){
   deputyAttendance=role==='deputy'&&selectedView==='attendance';
   if((role!=='admin'&&!deputyAttendance)||!Object.hasOwn(schemas,selectedView)){root.hidden=true;started=false;form.replaceChildren();table.replaceChildren();rows=[];staff=[];camps=[];metrics.textContent='';search.value='';summary.textContent='';generation++;return}root.hidden=false;if(started)return;started=true;try{title.textContent=schemas[selectedView].title;await refreshRefs();await load(selectedView)}catch{status.textContent='تعذر الاتصال بالسجل المركزي.';started=false}}document.addEventListener('hope:portal-role',e=>activate(e.detail));
+if (['payroll','attendance'].includes(selectedView)) {
+  const panel=el('section'), employee=el('select'), month=el('input'), settings=el('form'), mode=el('select'), rate=el('input'), currency=el('select'), note=el('p');
+  const calculate=el('button','احسب من الحضور والغياب'), apply=el('button','اعتمد الأجر في الرواتب'), statement=el('button','طباعة كشف الموظف');
+  let allowed=false,busy=false;
+  panel.hidden=true;
+  note.setAttribute('role','status');
+  month.type='month';
+  month.value=new Date().toISOString().slice(0,7);
+  mode.append(new Option('باليومية','daily'),new Option('بالشهر','monthly'));
+  rate.type='number';rate.required=true;rate.min='0.01';rate.step='0.01';rate.max='9999999999.99';
+  currency.append(...['ILS','USD','JOD','EUR'].map(value=>new Option(value,value)));
+  function labeled(title,input){const label=el('label',title);label.append(input);return label;}
+  settings.append(labeled('نظام الأجر',mode),labeled('قيمة الأجر',rate),labeled('العملة',currency),el('button','حفظ نظام الأجر'));
+  calculate.type=apply.type=statement.type='button';
+  panel.append(el('h3','الأجر وكشف الموظف'),labeled('الموظف',employee),labeled('الشهر',month),settings,calculate,apply,statement,note);
+  root.append(panel);
+  function choices(){
+    const current=employee.value;
+    employee.replaceChildren(new Option('اختر موظفاً',''),...staff.map(s=>new Option(s.email||s.user_id,s.user_id)));
+    employee.value=current;
+  }
+  employee.onfocus=choices;
+  employee.onchange=async()=>{
+    rate.value='';note.textContent='';
+    const id=employee.value;
+    if(!id)return;
+    try {
+      const [cfg]=await request('/rest/v1/hope_staff_pay_rates?staff_id=eq.'+encodeURIComponent(id));
+      if(!allowed||employee.value!==id||!cfg)return;
+      mode.value=cfg.pay_mode;rate.value=cfg.rate;currency.value=cfg.currency;
+    }catch{if(allowed&&employee.value===id)note.textContent='تعذّر تحميل نظام الأجر.';}
+  };
+  async function operation(action){
+    if(!allowed||busy)return;
+    const id=employee.value,period=month.value;
+    if(!id||!/^\d{4}-\d{2}$/.test(period)){note.textContent='اختر الموظف والشهر.';return;}
+    busy=true;
+    try{await action(id,period+'-01');}
+    catch{note.textContent='تعذّر تنفيذ العملية. تحقق من الصلاحية والبيانات.';}
+    finally{busy=false;}
+  }
+  settings.onsubmit=event=>{
+    event.preventDefault();
+    void operation(async id=>{
+      await request('/rest/v1/hope_staff_pay_rates?on_conflict=staff_id',{method:'POST',preferences:'resolution=merge-duplicates,return=minimal',body:{staff_id:id,pay_mode:mode.value,rate:Number(rate.value),currency:currency.value}});
+      note.textContent='تم حفظ نظام الأجر للموظف.';
+    });
+  };
+  async function compute(save){
+    await operation(async (id,period)=>{
+      if(save&&!confirm('اعتماد الأجر المحسوب لهذا الموظف والشهر؟ ستبقى السلفة المسجلة.'))return;
+      const result=await request('/rest/v1/rpc/hope_calculate_staff_pay',{method:'POST',body:{employee:id,month_start:period,save_pay:save}});
+      if(!result.configured){note.textContent='احفظ نظام الأجر وقيمته لهذا الموظف أولاً.';return;}
+      if(save&&selectedView==='payroll')await load('payroll');
+      note.textContent=(save?'تم اعتماد الأجر. ':'')+(result.mode==='daily'?result.days+' يوم حضور × '+result.rate+' = ':'أجر شهري ثابت: ')+result.amount+' '+result.currency;
+    });
+  }
+  calculate.onclick=()=>compute(false);
+  apply.onclick=()=>compute(true);
+  statement.onclick=()=>operation(async (id,period)=>{
+    const name=employee.selectedOptions[0].textContent;
+    const w=window.open('','_blank');
+    if(!w){note.textContent='اسمح بفتح نافذة الطباعة.';return;}
+    try{
+      const next=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),1)).toISOString().slice(0,10);
+      const data=await request('/rest/v1/hope_payroll_v14?select=period,amount,advance,currency&staff_id=eq.'+encodeURIComponent(id)+'&period=gte.'+period+'&period=lt.'+next+'&order=period,currency');
+      if(!allowed||!data.length){w.close();note.textContent='لا يوجد أجر معتمد لهذا الموظف في الشهر المحدد.';return;}
+      w.document.documentElement.dir='rtl';
+      w.document.title='كشف مالي | '+name;
+      const heading=w.document.createElement('h1');heading.textContent='كشف مالي — '+name;
+      const date=w.document.createElement('p');date.textContent='الشهر: '+period.slice(0,7);
+      const t=w.document.createElement('table');t.border='1';t.cellPadding='8';
+      for(const row of [['تاريخ السجل','الأجر','السلفة','الصافي','العملة'],...data.map(x=>[x.period,x.amount,x.advance,(Number(x.amount)-Number(x.advance)).toFixed(2),x.currency])]){
+        const tr=t.insertRow();for(const value of row)tr.insertCell().textContent=String(value);
+      }
+      w.document.body.append(heading,date,t);w.print();
+    }catch(error){w.close();throw error;}
+  });
+  document.addEventListener('hope:portal-role',event=>{
+    allowed=event.detail==='admin';panel.hidden=!allowed;
+    if(!allowed){employee.replaceChildren();rate.value='';note.textContent='';}
+  });
+}
+
 if (selectedView === 'camps') {
   const panel=el('section'), picker=el('select'), file=el('input'), save=el('button','استيراد الكشف'), note=el('p'), listing=el('table');
   picker.setAttribute('aria-label','المخيم');
