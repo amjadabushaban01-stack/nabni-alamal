@@ -8,4 +8,86 @@ const [s,c]=await Promise.all([request('/rest/v1/hope_access_grants?select=email
 let deputyAttendance=false;
 async function activate(role){
   deputyAttendance=role==='deputy'&&selectedView==='attendance';
-  if((role!=='admin'&&!deputyAttendance)||!Object.hasOwn(schemas,selectedView)){root.hidden=true;started=false;form.replaceChildren();table.replaceChildren();rows=[];staff=[];camps=[];metrics.textContent='';search.value='';summary.textContent='';generation++;return}root.hidden=false;if(started)return;started=true;try{title.textContent=schemas[selectedView].title;await refreshRefs();await load(selectedView)}catch{status.textContent='تعذر الاتصال بالسجل المركزي.';started=false}}document.addEventListener('hope:portal-role',e=>activate(e.detail));})();
+  if((role!=='admin'&&!deputyAttendance)||!Object.hasOwn(schemas,selectedView)){root.hidden=true;started=false;form.replaceChildren();table.replaceChildren();rows=[];staff=[];camps=[];metrics.textContent='';search.value='';summary.textContent='';generation++;return}root.hidden=false;if(started)return;started=true;try{title.textContent=schemas[selectedView].title;await refreshRefs();await load(selectedView)}catch{status.textContent='تعذر الاتصال بالسجل المركزي.';started=false}}document.addEventListener('hope:portal-role',e=>activate(e.detail));
+if (selectedView === 'camps') {
+  const panel=el('section'), picker=el('select'), file=el('input'), save=el('button','استيراد الكشف'), note=el('p'), listing=el('table');
+  picker.setAttribute('aria-label','المخيم');
+  file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','ملف كشف الأسر');
+  save.type='button';note.setAttribute('role','status');
+  panel.append(el('h3','كشف الأسر'),el('p','اختر المخيم وارفع ملف Excel (.xlsx). الصف الأول: الاسم | رقم الهوية | الجوال. اكتب الهوية والجوال كنوع نص للحفاظ على الصفر في البداية.'),picker,file,save,note,listing);
+  root.append(panel);
+  let visible=false,busy=false,reader;
+  function refreshOptions(){
+    const current=picker.value;
+    picker.replaceChildren(new Option('اختر مخيماً',''),...camps.map(c=>new Option(c.name,c.id)));
+    picker.value=current;
+  }
+  async function show(){
+    listing.replaceChildren();
+    const camp=picker.value;
+    if(!camp||!visible)return;
+    try {
+      const data=await request('/rest/v1/hope_camp_households?select=name,identity,phone&order=name,identity&limit=500&camp_id=eq.'+encodeURIComponent(camp));
+      if(!visible||picker.value!==camp)return;
+      const header=listing.insertRow();
+      for(const label of ['الاسم','رقم الهوية','الجوال'])header.append(el('th',label));
+      for(const row of data){const tr=listing.insertRow();for(const field of ['name','identity','phone'])tr.append(el('td',row[field]));}
+      listing.caption?.remove();
+      listing.createCaption().textContent=data.length===500?'أول 500 أسرة مسجلة':'الأسر المسجلة: '+data.length;
+    }catch{if(visible&&picker.value===camp)note.textContent='تعذّر تحميل كشف الأسر.';}
+  }
+  picker.onfocus=refreshOptions;
+  picker.onchange=()=>{note.textContent='';void show();};
+  function loadReader(){
+    if(window.XLSX)return Promise.resolve(window.XLSX);
+    return reader??=new Promise((resolve,reject)=>{
+      const script=el('script');
+      script.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      script.integrity='sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+      script.crossOrigin='anonymous';
+      script.onload=()=>resolve(window.XLSX);
+      script.onerror=()=>{reader=null;script.remove();reject(Error('تعذّر تحميل قارئ Excel.'));};
+      document.head.append(script);
+    });
+  }
+  const normalized=value=>String(value??'').trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
+  save.onclick=async()=>{
+    const camp=picker.value,input=file.files[0];
+    if(busy||!visible)return;
+    if(!camp||!input||!/\.xlsx$/i.test(input.name)||input.size>2097152){note.textContent='اختر مخيماً وملف Excel بحجم لا يتجاوز 2 ميغابايت.';return;}
+    busy=true;picker.disabled=file.disabled=save.disabled=true;
+    try {
+      const XLSX=await loadReader();
+      const book=XLSX.read(await input.arrayBuffer(),{sheetRows:502});
+      const sheet=book.Sheets[book.SheetNames[0]];
+      const grid=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,blankrows:true});
+      if(grid.length<2||grid.length>501)throw Error('استخدم ملفاً يحتوي على 1 إلى 500 صف بعد العناوين.');
+      const headers=grid[0].map(v=>normalized(v).replace(/[أإآ]/g,'ا').replace(/\s+/g,' '));
+      const columns=[['الاسم','اسم رب الاسرة','اسم رب الاسره'],['رقم الهوية','الهوية'],['الجوال','رقم الجوال','جوال','رقم الهاتف']].map(aliases=>headers.findIndex(h=>aliases.includes(h)));
+      if(columns.includes(-1))throw Error('أضف إلى الصف الأول: الاسم، رقم الهوية، الجوال.');
+      const entries=new Map(),invalid=[];
+      grid.slice(1).forEach((row,index)=>{
+        if(!row.some(value=>normalized(value)))return;
+        const [name,identity,phone]=columns.map(i=>normalized(row[i]));
+        const mobile=phone.replace(/[\s()-]/g,'');
+        if(name.length<2||name.length>160||!/^\d{9}$/.test(identity)||!/^\+?\d{8,15}$/.test(mobile)){invalid.push(index+2);return;}
+        if(!entries.has(identity))entries.set(identity,{camp_id:camp,name,identity,phone:mobile});
+      });
+      if(invalid.length)throw Error('راجع الصفوف: '+invalid.join('، ')+'. لم يُحفظ الكشف.');
+      if(!entries.size)throw Error('الكشف فارغ.');
+      if(!visible)return;
+      const saved=await request('/rest/v1/hope_camp_households?on_conflict=camp_id,identity&select=identity',{method:'POST',preferences:'resolution=ignore-duplicates,return=representation',body:[...entries.values()]});
+      if(!visible)return;
+      file.value='';
+      note.textContent='تم حفظ '+saved.length+' أسرة. الهويات المكررة لا تُستبدل.';
+      await show();
+    }catch(error){if(visible)note.textContent=error instanceof Error?error.message:'تعذّر استيراد الملف.';}
+    finally{busy=false;picker.disabled=file.disabled=save.disabled=false;}
+  };
+  document.addEventListener('hope:portal-role',event=>{
+    visible=event.detail==='admin';panel.hidden=!visible;
+    if(!visible){listing.replaceChildren();file.value='';picker.replaceChildren();note.textContent='';}
+  });
+  panel.hidden=true;
+}
+})();
