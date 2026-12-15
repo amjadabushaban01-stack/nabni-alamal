@@ -75,7 +75,8 @@ if (['payroll','attendance'].includes(selectedView)) {
     try{
       const next=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),1)).toISOString().slice(0,10);
       const data=await request('/rest/v1/hope_payroll_v14?select=period,amount,advance,currency&staff_id=eq.'+encodeURIComponent(id)+'&period=gte.'+period+'&period=lt.'+next+'&order=period,currency');
-      if(!allowed||!data.length){w.close();note.textContent='لا يوجد أجر معتمد لهذا الموظف في الشهر المحدد.';return;}
+      const calculation=await request('/rest/v1/rpc/hope_calculate_staff_pay',{method:'POST',body:{employee:id,month_start:period,save_pay:false}});
+      if(!allowed||(!data.length&&!calculation.configured)){w.close();note.textContent='لا يوجد كشف لهذا الموظف في الشهر المحدد.';return;}
       w.document.documentElement.dir='rtl';
       w.document.title='كشف مالي | '+name;
       const heading=w.document.createElement('h1');heading.textContent='كشف مالي — '+name;
@@ -84,7 +85,19 @@ if (['payroll','attendance'].includes(selectedView)) {
       for(const row of [['تاريخ السجل','الأجر','السلفة','الصافي','العملة'],...data.map(x=>[x.period,x.amount,x.advance,(Number(x.amount)-Number(x.advance)).toFixed(2),x.currency])]){
         const tr=t.insertRow();for(const value of row)tr.insertCell().textContent=String(value);
       }
-      w.document.body.append(heading,date,t);w.print();
+      w.document.body.append(heading,date);
+      if(calculation.configured){
+        const total=w.document.createElement('p');
+        total.textContent=calculation.mode==='daily'
+          ? 'مجموع اليوميات من الحضور: '+calculation.days+' يوم × '+calculation.rate+' = '+calculation.amount+' '+calculation.currency
+          : 'الأجر الشهري المحدد: '+calculation.amount+' '+calculation.currency;
+        w.document.body.append(total);
+      }
+      const records=w.document.createElement('h2');
+      records.textContent=data.length?'السجلات المالية المعتمدة':'لا توجد سجلات مالية معتمدة لهذا الشهر';
+      w.document.body.append(records);
+      if(data.length)w.document.body.append(t);
+      w.print();
     }catch(error){w.close();throw error;}
   });
   document.addEventListener('hope:portal-role',event=>{
