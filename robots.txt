@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /supabase/
+Disallow: /tools/
+Disallow: /docs/
+Sitemap: https://nabni-alamal.onrender.com/sitemap.xml

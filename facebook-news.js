@@ -17,7 +17,7 @@
   status.textContent = 'جاري جلب منشورات صفحة المهندس هشام…';
   const list = document.createElement('div');
   list.className = 'grid archive';
-  const fullArchive=document.createElement('a');
+  const fullArchive=document.getElementById('hopeFullArchiveLink') || document.createElement('a');
   fullArchive.href='/news-archive.html';
   fullArchive.textContent='عرض الأرشيف المحفوظ ←';
   fullArchive.className='tile';

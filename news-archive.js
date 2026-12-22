@@ -59,6 +59,7 @@ async function load(){
     if(!response.ok)throw Error('Archive unavailable');
     const stories=await response.json();
     if(run!==current)return;
+    if(offset===0)document.getElementById('archiveFallback')?.setAttribute('hidden','');
     list.append(...stories.map(archivedCard));
     offset+=stories.length;
     more.hidden=stories.length<pageSize;
