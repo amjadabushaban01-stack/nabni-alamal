@@ -9,32 +9,118 @@ const formatDate=new Intl.DateTimeFormat('ar-PS',{dateStyle:'medium',timeZone:'A
 const pageSize=12;
 let source='all', offset=0, run=0;
 
+
+const galleryDialog=document.getElementById('newsGalleryDialog');
+const galleryTitle=document.getElementById('galleryTitle');
+const galleryImage=document.getElementById('galleryImage');
+const galleryError=document.getElementById('galleryError');
+const galleryCounter=document.getElementById('galleryCounter');
+const galleryStrip=document.getElementById('galleryStrip');
+const galleryPrevious=document.getElementById('galleryPrevious');
+const galleryNext=document.getElementById('galleryNext');
+let galleryPhotos=[], galleryIndex=0, galleryStory='', galleryTrigger=null, touchX=null;
+function photoLabel(title,index){return (title||'صورة الخبر')+' — الصورة '+(index+1);}
+function savedImage(file,title,index){
+  const image=document.createElement('img');
+  image.src=projectOrigin+file.url;
+  image.alt=photoLabel(title,index);
+  image.loading='lazy';
+  image.decoding='async';
+  return image;
+}
+function displayPhoto(index){
+  if(!galleryPhotos.length)return;
+  galleryIndex=Math.max(0,Math.min(index,galleryPhotos.length-1));
+  galleryError.hidden=true;
+  galleryImage.src=projectOrigin+galleryPhotos[galleryIndex].url;
+  galleryImage.alt=photoLabel(galleryStory,galleryIndex);
+  galleryCounter.textContent='الصورة '+(galleryIndex+1)+' من '+galleryPhotos.length;
+  galleryPrevious.disabled=galleryIndex===0;
+  galleryNext.disabled=galleryIndex===galleryPhotos.length-1;
+  [...galleryStrip.children].forEach((button,i)=>button.setAttribute('aria-current',String(i===galleryIndex)));
+  const selected=galleryStrip.children[galleryIndex];
+  if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function openGallery(images,title,index,trigger){
+  if(!images.length)return;
+  galleryPhotos=images;galleryStory=title||'معرض الصور';galleryTrigger=trigger;
+  galleryTitle.textContent=galleryStory;
+  galleryStrip.replaceChildren(...images.map((file,i)=>{
+    const button=document.createElement('button');button.type='button';
+    button.setAttribute('aria-label',photoLabel(galleryStory,i));
+    button.append(savedImage(file,galleryStory,i));button.addEventListener('click',()=>displayPhoto(i));
+    return button;
+  }));
+  if(!galleryDialog.open)galleryDialog.showModal();
+  displayPhoto(index);
+  document.getElementById('galleryClose').focus({preventScroll:true});
+}
+document.getElementById('galleryClose').addEventListener('click',()=>galleryDialog.close());
+galleryPrevious.addEventListener('click',()=>displayPhoto(galleryIndex-1));
+galleryNext.addEventListener('click',()=>displayPhoto(galleryIndex+1));
+galleryImage.addEventListener('error',()=>{galleryError.hidden=false;});
+galleryDialog.addEventListener('click',e=>{if(e.target===galleryDialog)galleryDialog.close();});
+galleryDialog.addEventListener('close',()=>{
+  galleryImage.removeAttribute('src');galleryStrip.replaceChildren();
+  galleryTrigger?.focus({preventScroll:true});galleryTrigger=null;galleryPhotos=[];touchX=null;
+});
+galleryDialog.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){e.preventDefault();displayPhoto(galleryIndex-1);}
+  if(e.key==='ArrowLeft'){e.preventDefault();displayPhoto(galleryIndex+1);}
+});
+galleryImage.addEventListener('touchstart',e=>{touchX=e.changedTouches[0].clientX;},{passive:true});
+galleryImage.addEventListener('touchend',e=>{
+  if(touchX===null)return;
+  const delta=e.changedTouches[0].clientX-touchX;touchX=null;
+  if(Math.abs(delta)>45)displayPhoto(galleryIndex+(delta>0?1:-1));
+},{passive:true});
+function galleryButton(images,title,index,cover=false){
+  const button=document.createElement('button');
+  button.type='button';button.className=cover?'gallery-cover':'gallery-thumb';
+  button.setAttribute('aria-label',cover?'فتح معرض صور الخبر ('+images.length+' صورة)':photoLabel(title,index));
+  button.setAttribute('aria-haspopup','dialog');
+  button.append(savedImage(images[index],title,index));
+  if(cover){
+    const count=document.createElement('span');count.className='gallery-count';
+    count.textContent=images.length===1?'عرض الصورة':'▧ '+images.length+' صورة';
+    button.append(count);
+  }
+  button.addEventListener('click',()=>openGallery(images,title,index,button));
+  return button;
+}
+function buildGallery(images,title){
+  const container=document.createElement('section');container.setAttribute('aria-label','معرض صور الخبر');
+  const top=document.createElement('div');top.className='gallery-heading';
+  const heading=document.createElement('h3');heading.textContent='معرض الصور';
+  const count=document.createElement('span');count.textContent=images.length+' صورة';
+  top.append(heading,count);
+  const grid=document.createElement('div');grid.className='gallery-grid';
+  grid.append(...images.map((file,i)=>galleryButton(images,title,i)));
+  container.append(top,grid);return container;
+}
+
 function archivedCard(story){
   const item=document.createElement('article');
   const heading=document.createElement('h2'); heading.textContent=story.title;
   const date=document.createElement('time'); date.dateTime=story.published_at;
   date.textContent=formatDate.format(new Date(story.published_at));
   item.append(heading,date);
-  const saved=story.media.filter(file=>typeof file?.url==='string'&&
+  const saved=(Array.isArray(story.media)?story.media:[]).filter(file=>typeof file?.url==='string'&&
     file.url.startsWith('/storage/v1/object/public/hope-news-archive/'));
-  const images=saved.filter(file=>file.kind==='image');
+  const images=[...new Map(saved.filter(file=>file.kind==='image').map(file=>[file.url,file])).values()];
   const videos=saved.filter(file=>file.kind==='video');
-  const showImage=file=>{
-    const image=document.createElement('img');image.src=projectOrigin+file.url;
-    image.alt=story.title;image.loading='lazy';return image;
-  };
-  if(images.length)item.append(showImage(images[0]));
+  if(images.length)item.append(galleryButton(images,story.title,0,true));
   for(const file of videos){
     const video=document.createElement('video');video.src=projectOrigin+file.url;
     video.controls=true;video.playsInline=true;video.preload='none';item.append(video);
   }
-  if(story.body||images.length>1){
+  if(story.body||images.length){
     const details=document.createElement('details');
-    const label=document.createElement('summary');label.textContent='اقرأ الخبر وشاهد الصور';
-    details.append(label);
-    if(story.body){const p=document.createElement('p');p.textContent=story.body;details.append(p);}
-    for(const image of images.slice(1))details.append(showImage(image));
-    item.append(details);
+    const label=document.createElement('summary');label.textContent=images.length?'اقرأ الخبر وشاهد الصور':'اقرأ الخبر';
+    const contents=document.createElement('div');contents.className='story-details';
+    if(story.body){const p=document.createElement('p');p.textContent=story.body;contents.append(p);}
+    if(images.length)contents.append(buildGallery(images,story.title));
+    details.append(label,contents);item.append(details);
   }
   if(story.media_pending){
     const pending=document.createElement('p');pending.textContent='بعض الوسائط ما زالت متاحة من المصدر الأصلي.';item.append(pending);
