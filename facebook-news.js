@@ -8,7 +8,7 @@
   if (!feed || !anchor || !archive) return;
 
   const style = document.createElement('style');
-  style.textContent = '#archive #posts,#visual #mediaWall,#visual #mediaEmpty,#visual .officialMediaHidden{display:none!important}.hopeFbCard img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px}.hopeFbCard p{white-space:pre-wrap;overflow-wrap:anywhere}.hopeFbCard iframe{width:100%;min-height:240px;border:0}.hopeFbCard a{display:inline-block;color:#07578f;font-weight:bold}';
+  style.textContent = '#archive #posts,#visual #mediaWall,#visual #mediaEmpty,#visual .officialMediaHidden{display:none!important}.hopeFbCard img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#eaf3fa;border-radius:10px}.hopeFbCard p{white-space:pre-wrap;overflow-wrap:anywhere}.hopeFbCard iframe{width:100%;min-height:240px;border:0}.hopeFbCard a{display:inline-block;color:#07578f;font-weight:bold}';
   document.head.append(style);
   const previousMediaHeading = document.getElementById('mediaWall')?.previousElementSibling;
   previousMediaHeading?.classList.add('officialMediaHidden');
@@ -44,20 +44,22 @@
     const article = document.createElement('article');
     article.className = 'tile hopeFbCard';
     const reelId = new URL(post.permalink_url).pathname.match(/^\/reel\/(\d+)\/?$/)?.[1];
-    const title = featuredReels.get(reelId);
+    const featuredTitle = featuredReels.get(reelId);
+    const title = featuredTitle || post.title;
     const date = document.createElement('span');
     date.className = 'tag';
-    date.textContent = title ? 'فيديو' : (post.video ? 'فيديو · ' : '') + post.created_time.slice(0,10);
+    date.textContent = featuredTitle ? 'فيديو' : (post.video ? 'فيديو · ' : '') + post.created_time.slice(0,10);
     article.append(date);
     if (title) {
       const heading = document.createElement('h3');
       heading.textContent = title;
       article.append(heading);
     }
-    const cover = title ? '/facebook-media/' + reelId + '.webp' : post.full_picture;
+    const cover = featuredTitle ? '/facebook-media/' + reelId + '.webp' : post.full_picture;
     if (cover) {
       const image = document.createElement('img');
       image.loading = 'lazy';
+      image.decoding = 'async';
       image.alt = title || 'صورة من صفحة المهندس هشام';
       image.referrerPolicy = 'no-referrer';
       image.onerror = () => {
@@ -68,7 +70,7 @@
       image.src = cover;
       article.append(image);
     }
-    if (title && showText) {
+    if (featuredTitle && showText) {
       article.append(videoFrame(post, title));
     } else if (post.video) {
       const button = document.createElement('button');
@@ -94,7 +96,7 @@
     const term = (query?.value || '').trim().toLowerCase();
     const category = filter?.value || 'all';
     const results = posts.filter(post => {
-      if (term && !post.message.toLowerCase().includes(term)) return false;
+      if (term && !(post.title + ' ' + post.message).toLowerCase().includes(term)) return false;
       if (category === 'video') return post.video;
       if (category === 'photo') return Boolean(post.full_picture) && !post.video;
       if (category === 'news') return !post.video;
@@ -117,7 +119,7 @@
       galleryKey = nextKey;
     }
     status.textContent = live ? 'المصدر: صفحة المهندس هشام الرسمية على فيسبوك'
-      : posts.length ? 'منشورات محفوظة من الصفحة الرسمية أثناء تعذّر التحديث'
+      : posts.length ? 'أحدث المنشورات المتاحة من أرشيف صفحة المهندس هشام'
       : 'يمكنك متابعة المنشورات من صفحة المهندس هشام على فيسبوك.';
   });
 })();

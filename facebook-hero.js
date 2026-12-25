@@ -1,16 +1,182 @@
-(()=>{function init(){const hero=document.getElementById("home"),art=hero?.querySelector(".heroArt"),title=document.getElementById("newHeroTitle"),desc=document.getElementById("newHeroText"),feed=window.hopeOfficialFacebook;if(!art||!title||!desc||!feed)return;
-const style=document.createElement("style");style.textContent="#home .hopeLiveArt{position:relative;overflow:hidden;isolation:isolate;min-height:300px;height:390px;border-radius:16px;background:#123e60}#home .hopeLiveArt .hopeLivePhoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0!important;animation:hopeFade .55s ease}#home .hopeLiveArt:after{content:''!important;position:absolute;inset:0;background:linear-gradient(0deg,#071b34c9,transparent 48%);pointer-events:none;z-index:1}#home .hopeLiveControls{position:absolute;bottom:14px;left:12px;right:12px;display:flex;align-items:center;justify-content:center;gap:8px;z-index:4}#home .hopeLiveControls button{background:#092c50d9;color:white;padding:7px 13px;border:1px solid #ffffff70;border-radius:20px}#home .hopeLiveControls .hopeDot{padding:0;width:10px;height:10px;min-height:10px;border-radius:50%;background:#fff8}#home .hopeLiveControls .hopeDot[aria-current=true]{background:#f5c64e}#home .hopeLiveSource{position:absolute;top:12px;right:12px;z-index:4;color:white;background:#092c50d9;padding:4px 10px;border-radius:6px;font-size:12px}@keyframes hopeFade{from{opacity:.35}to{opacity:1}}@media(max-width:700px){#home .hopeLiveArt{height:270px;min-height:240px}}@media(prefers-reduced-motion:reduce){#home .hopeLivePhoto{animation:none!important}}";style.textContent+="#home .heroGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}#home .heroGrid>*{min-width:0}#home .hopeLiveArt{width:100%!important;aspect-ratio:16/9!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important}#home .hopeLiveArt .hopeLivePhoto{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important}#home:has(.hopeLiveArt) #newHeroTitle{font-size:clamp(25px,3vw,40px);line-height:1.25;block-size:3.75em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}#home:has(.hopeLiveArt) #newHeroText{line-height:1.6;block-size:4.8em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}@media(max-width:760px){#home .heroGrid{grid-template-columns:minmax(0,1fr)!important}#home .hopeLiveArt{aspect-ratio:16/9!important}#home:has(.hopeLiveArt) #newHeroTitle{font-size:clamp(23px,6vw,32px)}}";style.textContent += "#home .hopeLiveArt .hopeAlbumPhoto{object-fit:contain!important}";
-document.head.append(style);
-const albumSlides = Array.from(document.querySelectorAll('#visual [data-hero-photo]'), link => ({
-  id: link.href,
-  image: link.querySelector('img').getAttribute('src'),
-  link: link.href,
-  head: 'من ألبوم فريق نبني الأمل',
-  summary: 'صور ميدانية من مبادرات فريق المهندس هشام في غزة.',
-  album: true
-}));
-let slides=[],idx=0,paused=false,manualPause=false,focus=false,touch=0,timer,active=false;const reduced=matchMedia("(prefers-reduced-motion: reduce)");const original=window.hopeSlide;function show(i){if(!slides.length)return;idx=(i+slides.length)%slides.length;const p=slides[idx];const pic=new Image();pic.className=p.album?"hopeLivePhoto hopeAlbumPhoto":"hopeLivePhoto";pic.alt=p.head;pic.referrerPolicy="no-referrer";pic.onload=()=>{if(slides[idx]!==p)return;art.classList.add("hopeLiveArt");art.replaceChildren(pic);const source=document.createElement("span");source.className="hopeLiveSource";source.textContent="من مبادرات نبني الأمل";art.append(source);const controls=document.createElement("div");controls.className="hopeLiveControls";function button(label,txt,fn){const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",label);b.textContent=txt;b.onclick=fn;return b}controls.append(button("الصورة السابقة","‹",()=>show(idx-1)));slides.forEach((s,j)=>{const b=button("الصورة "+(j+1),"",()=>show(j));b.className="hopeDot";b.setAttribute("aria-current",String(j===idx));controls.append(b)});controls.append(button("الصورة التالية","›",()=>show(idx+1)),button(manualPause?"تشغيل العرض":"إيقاف العرض",manualPause?"▶":"Ⅱ",()=>{manualPause=!manualPause;show(idx)}));art.append(controls);title.textContent=p.head;desc.textContent=p.summary;const action=document.getElementById("newHeroAction");if(action){action.textContent=p.album?"شاهد الصورة على فيسبوك":"شاهد المنشور";action.onclick=()=>{if(p.link)window.open(p.link,"_blank","noopener,noreferrer");else location.hash="archive"}}};pic.onerror=()=>{if(slides[idx]!==p)return;const fallback=feed.fallbackPhoto(p.id);if(fallback&&pic.getAttribute('src')!==fallback){pic.src=fallback;return;}slides=slides.filter(slide=>slide!==p);if(slides.length)show(idx>=slides.length?0:idx)};pic.src=p.image}
-function refresh(posts, live, archived){const visible=[...posts.filter(p=>p.full_picture),...archived.filter(p=>p.full_picture)];const seen=new Set();const feedSlides=visible.filter(p=>{if(seen.has(p.id))return false;seen.add(p.id);return true}).slice(0,7-albumSlides.length).map(p=>{const msg=String(p.message||"").trim();const line=msg.split(/\n/).find(x=>x.trim())||"من مبادرات نبني الأمل";const words=line.trim().split(/\s+/);return {id:p.id,image:p.full_picture,link:p.permalink_url,head:words.slice(0,12).join(" ")+(words.length>12?"…":""),summary:msg.length>180?msg.slice(0,180)+"…":msg||"الصورة تحكي الأثر."}});const next=[...albumSlides,...feedSlides];if(!next.length)return;const old=slides[idx]?.id;slides=next;idx=Math.max(0,slides.findIndex(s=>s.id===old));if(!active){active=true;window.hopeSlide=function(i){if(!slides.length)return original?.(i);show(i)};/* legacy preview timer is disabled in HTML */}show(idx)}
-hero.addEventListener("mouseenter",()=>paused=true);hero.addEventListener("mouseleave",()=>paused=false);hero.addEventListener("focusin",()=>focus=true);hero.addEventListener("focusout",e=>{if(!hero.contains(e.relatedTarget))focus=false});art.addEventListener("touchstart",e=>touch=e.changedTouches[0].clientX,{passive:true});art.addEventListener("touchend",e=>{const delta=e.changedTouches[0].clientX-touch;if(Math.abs(delta)>45)show(idx+(delta>0?1:-1))},{passive:true});timer=setInterval(()=>{if(active&&!paused&&!manualPause&&!focus&&!document.hidden&&!reduced.matches)show(idx+1)},5500);refresh([], false, []);
-feed.subscribe(refresh);
-}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
+(() => {
+  function init() {
+    const hero = document.getElementById('home');
+    const art = hero?.querySelector('.heroArt');
+    const title = document.getElementById('newHeroTitle');
+    const description = document.getElementById('newHeroText');
+    const action = document.getElementById('newHeroAction');
+    const feed = window.hopeOfficialFacebook;
+    if (!art || !title || !description || !action || !feed) return;
+
+    const albumSlides = Array.from(document.querySelectorAll('#visual [data-hero-photo]'), link => ({
+      id: link.href,
+      image: link.querySelector('img').getAttribute('src'),
+      link: link.href,
+      title: 'من ألبوم فريق نبني الأمل',
+      summary: 'صور ميدانية من مبادرات فريق المهندس هشام في غزة.',
+      album: true
+    }));
+
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const originalSlide = window.hopeSlide;
+    const originalAction = action.onclick;
+    const originalActionText = action.textContent;
+    const originalNodes = [...art.childNodes];
+    const tabs = [...document.querySelectorAll('.heroTabs button')];
+    const frame = document.createElement('div');
+    frame.className = 'hopeLiveFrame';
+    const controls = document.createElement('div');
+    controls.className = 'hopeLiveControls';
+    const dots = document.createElement('div');
+    dots.className = 'hopeLiveDots';
+
+    let slides = [];
+    let index = 0;
+    let displayed;
+    let request = 0;
+    let deckKey = '';
+    let touchStart;
+    let manualPause = reduceMotion.matches;
+    let hovering = false;
+
+    function button(label, text, click) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.setAttribute('aria-label', label);
+      control.textContent = text;
+      control.addEventListener('click', click);
+      return control;
+    }
+
+    const previous = button('الصورة السابقة', '›', () => show(index - 1));
+    const next = button('الصورة التالية', '‹', () => show(index + 1));
+    const pause = button('', '', () => {
+      manualPause = !manualPause;
+      updateControls();
+    });
+    controls.append(previous, dots, next, pause);
+
+    function updateControls() {
+      controls.hidden = slides.length < 2;
+      pause.textContent = manualPause ? '▶' : 'Ⅱ';
+      pause.setAttribute('aria-label', manualPause ? 'تشغيل العرض' : 'إيقاف العرض');
+      [...dots.children].forEach((dot, i) => {
+        dot.setAttribute('aria-current', String(slides[i]?.id === displayed));
+      });
+      tabs.forEach((tab, i) => tab.classList.toggle('selected', slides[i]?.id === displayed));
+    }
+
+    function rebuildDots() {
+      const focusedIndex = [...dots.children].indexOf(document.activeElement);
+      dots.replaceChildren(...slides.map((_, i) => {
+        const dot = button('الصورة ' + (i + 1), '', () => show(i));
+        dot.className = 'hopeDot';
+        return dot;
+      }));
+      if (focusedIndex >= 0) (dots.children[focusedIndex] || next).focus({preventScroll:true});
+      updateControls();
+    }
+
+    function show(target) {
+      if (!slides.length) return;
+      index = (target + slides.length) % slides.length;
+      const slide = slides[index];
+      const pending = ++request;
+      const photo = new Image();
+      photo.className = 'hopeLivePhoto';
+      photo.alt = slide.title;
+      photo.decoding = 'async';
+      photo.referrerPolicy = 'no-referrer';
+      const fallback = feed.fallbackPhoto(slide.id);
+      photo.onload = () => {
+        if (pending !== request) return;
+        if (!art.classList.contains('hopeLiveArt')) {
+          art.classList.add('hopeLiveArt');
+          art.replaceChildren(frame, controls);
+        }
+        frame.replaceChildren(photo);
+        displayed = slide.id;
+        title.textContent = slide.title;
+        description.textContent = slide.summary;
+        action.textContent = slide.album ? 'شاهد الصورة على فيسبوك' : 'عرض المنشور الأصلي';
+        action.onclick = () => window.open(slide.link, '_blank', 'noopener,noreferrer');
+        updateControls();
+      };
+      photo.onerror = () => {
+        if (pending !== request) return;
+        if (fallback && photo.getAttribute('src') !== fallback) {
+          photo.src = fallback;
+          return;
+        }
+        slides.splice(index, 1);
+        if (slides.length) {
+          rebuildDots();
+          show(index);
+        } else {
+          displayed = undefined;
+          art.classList.remove('hopeLiveArt');
+          art.replaceChildren(...originalNodes);
+          originalSlide(0);
+          action.textContent = originalActionText;
+          action.onclick = originalAction;
+        }
+      };
+      photo.src = slide.image;
+    }
+
+    function refresh(posts) {
+      const photos = posts.filter(post => post.full_picture).slice(0, 5).map(post => {
+        const message = post.message.trim();
+        const line = post.title || message.split('\n').find(part => part.trim()) || 'من مبادرات نبني الأمل';
+        const words = line.trim().split(/\s+/);
+        return {
+          id: post.id,
+          image: post.full_picture,
+          link: post.permalink_url,
+          title: words.slice(0, 12).join(' ') + (words.length > 12 ? '…' : ''),
+          summary: message.length > 180 ? message.slice(0, 180).trimEnd() + '…' : message
+        };
+      });
+      const updated = [...photos, ...albumSlides];
+      const key = JSON.stringify(updated);
+      if (!updated.length || key === deckKey) return;
+      deckKey = key;
+      const current = slides[index]?.id;
+      const wasAlbumOnly = slides.every(slide => slide.album);
+      slides = updated;
+      rebuildDots();
+      const keptIndex = wasAlbumOnly && photos.length ? -1 : slides.findIndex(slide => slide.id === current);
+      show(Math.max(0, keptIndex));
+    }
+
+    window.hopeSlide = i => {
+      if (slides[i]) show(i);
+      else if (slides.length) show(i % slides.length);
+      else originalSlide(i);
+    };
+    hero.addEventListener('mouseenter', () => { hovering = true; });
+    hero.addEventListener('mouseleave', () => { hovering = false; });
+    frame.addEventListener('touchstart', event => {
+      touchStart = event.changedTouches[0];
+    }, {passive:true});
+    frame.addEventListener('touchend', event => {
+      if (!touchStart) return;
+      const end = event.changedTouches[0];
+      const x = end.clientX - touchStart.clientX;
+      const y = end.clientY - touchStart.clientY;
+      touchStart = undefined;
+      if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y)) show(index + (x > 0 ? 1 : -1));
+    }, {passive:true});
+    setInterval(() => {
+      if (slides.length > 1 && !hovering && !manualPause && !hero.contains(document.activeElement) && !document.hidden) {
+        show(index + 1);
+      }
+    }, 6000);
+
+    refresh([]);
+    feed.subscribe(refresh);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

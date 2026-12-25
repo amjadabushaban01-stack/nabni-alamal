@@ -6,12 +6,14 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
   const archiveApiKey = 'sb_publishable_a7zd4PFpYf2-YtJstDOWtg_KKGJdL0t';
   const subscribers = new Set();
   const archive = new Map();
+  const snapshot = new Map();
   const cacheKey = 'hopeOfficialFacebookPosts';
   let latest = [];
   try { latest = normalize(JSON.parse(localStorage.getItem(cacheKey))); } catch {}
   let live = false;
   let busy = false;
   let notifiedState;
+  let current = [];
 
   function trustedUrl(value, image = false) {
     if (image && /^\/facebook-media\/\d+\.webp$/.test(value)) return value;
@@ -36,6 +38,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
       trustedUrl(post.permalink_url)
     ).map(post => [post.id, {
       id: post.id,
+      title: String(post.title || ''),
       message: String(post.message || ''),
       created_time: String(post.created_time || ''),
       full_picture: trustedUrl(post.full_picture, true),
@@ -45,9 +48,22 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
   }
 
   function notify() {
-    const posts = normalize({posts: [...archive.values(), ...latest]});
-    const archived = [...archive.values()];
-    for (const receive of subscribers) receive(posts, live, archived);
+    const merged = new Map(snapshot);
+    for (const post of [...archive.values(), ...latest]) {
+      const saved = merged.get(post.id);
+      merged.set(post.id, {
+        ...post,
+        title: post.title || saved?.title || '',
+        message: post.message || saved?.message || '',
+        full_picture: snapshot.get(post.id)?.full_picture || post.full_picture || saved?.full_picture || ''
+      });
+    }
+    const posts = normalize({posts: [...merged.values()]});
+    const state = JSON.stringify([live, posts]);
+    if (state === notifiedState) return;
+    notifiedState = state;
+    current = posts;
+    for (const receive of subscribers) receive(posts, live);
   }
 
   async function request(url) {
@@ -58,7 +74,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
 
   async function refreshArchive() {
     const query = new URLSearchParams({
-      select: 'id,body,published_at,source_url,media',
+      select: 'id,title,body,published_at,source_url,media',
       source: 'eq.facebook',
       order: 'published_at.desc,id.desc',
       limit: '25'
@@ -72,6 +88,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
       const path = story.media?.find(item => item.kind === 'image')?.url;
       return {
         id: story.id.replace(/^facebook_/, ''),
+        title: story.title,
         message: story.body,
         created_time: story.published_at,
         permalink_url: story.source_url,
@@ -86,9 +103,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
     }
   }
 
-  async function refresh() {
-    if (busy) return;
-    busy = true;
+  async function refreshLive() {
     try {
       const next = await request(window.HOPE_FACEBOOK_NEWS_URL);
       if (!next.length) throw Error('Facebook feed empty');
@@ -97,35 +112,37 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
       try { localStorage.setItem(cacheKey, JSON.stringify({posts: next})); } catch {}
     } catch {
       live = false;
-      await refreshArchive().catch(() => {});
+    }
+  }
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      await Promise.all([
+        refreshArchive().catch(() => {}).then(notify),
+        refreshLive().then(notify)
+      ]);
     } finally {
       busy = false;
-      const state = JSON.stringify([live, latest, [...archive.values()]]);
-      if (state !== notifiedState) {
-        notifiedState = state;
-        notify();
-      }
     }
   }
 
   window.hopeOfficialFacebook = {
     subscribe(receive) {
       subscribers.add(receive);
-      if (latest.length || archive.size) notify();
+      if (notifiedState !== undefined) receive(current, live);
     },
     fallbackPhoto(postId) {
-      return archive.get(postId)?.full_picture || '';
+      return snapshot.get(postId)?.full_picture || archive.get(postId)?.full_picture || '';
     }
   };
 
   request('/facebook-media/posts.json').then(posts => {
-    for (const post of posts) {
-      const saved = archive.get(post.id);
-      if (!saved) archive.set(post.id, post);
-      else if (!saved.full_picture) saved.full_picture = post.full_picture;
-    }
-    if (archive.size) notify();
+    for (const post of posts) snapshot.set(post.id, post);
+    notify();
   }).catch(() => {});
+  if (latest.length) notify();
   refresh();
   setInterval(refresh, 60000);
 })();
