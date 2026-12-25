@@ -98,7 +98,8 @@
         displayed = slide.id;
         title.textContent = slide.title;
         description.textContent = slide.summary;
-        action.textContent = slide.album ? 'شاهد الصورة على فيسبوك' : 'عرض المنشور الأصلي';
+        action.textContent = slide.album ? 'شاهد الصورة على فيسبوك' :
+          slide.pageLink ? 'صفحة الفريق على فيسبوك' : 'عرض المنشور الأصلي';
         action.onclick = () => window.open(slide.link, '_blank', 'noopener,noreferrer');
         updateControls();
       };
@@ -133,6 +134,7 @@
           id: post.id,
           image: post.full_picture,
           link: post.permalink_url,
+          pageLink: post.pageLink,
           title: words.slice(0, 12).join(' ') + (words.length > 12 ? '…' : ''),
           summary: message.length > 180 ? message.slice(0, 180).trimEnd() + '…' : message
         };

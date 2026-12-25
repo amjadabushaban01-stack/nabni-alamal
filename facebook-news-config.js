@@ -31,10 +31,11 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
     }
   }
 
-  function normalize(payload) {
+  function normalize(payload, allowPagePosts = false) {
     if (!Array.isArray(payload?.posts)) return [];
     return [...new Map(payload.posts.filter(post =>
-      typeof post?.id === 'string' && new RegExp('^' + pageId + '_[0-9]+$').test(post.id) &&
+      typeof post?.id === 'string' &&
+      (new RegExp('^' + pageId + '_[0-9]+$').test(post.id) || (allowPagePosts && /^facebook-embed-\d+$/.test(post.id))) &&
       trustedUrl(post.permalink_url)
     ).map(post => [post.id, {
       id: post.id,
@@ -43,7 +44,8 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
       created_time: String(post.created_time || ''),
       full_picture: trustedUrl(post.full_picture, true),
       permalink_url: trustedUrl(post.permalink_url),
-      video: post.video === true
+      video: post.video === true,
+      pageLink: post.id.startsWith('facebook-embed-')
     }])).values()].sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time));
   }
 
@@ -58,7 +60,11 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
         full_picture: snapshot.get(post.id)?.full_picture || post.full_picture || saved?.full_picture || ''
       });
     }
-    const posts = normalize({posts: [...merged.values()]});
+    const directDates = new Set([...merged.values()].filter(post => !post.pageLink)
+      .map(post => Date.parse(post.created_time)));
+    const posts = normalize({posts: [...merged.values()].filter(post =>
+      !post.pageLink || !directDates.has(Date.parse(post.created_time))
+    )}, true);
     const state = JSON.stringify([live, posts]);
     if (state === notifiedState) return;
     notifiedState = state;
@@ -66,10 +72,10 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
     for (const receive of subscribers) receive(posts, live);
   }
 
-  async function request(url) {
+  async function request(url, allowPagePosts = false) {
     const response = await fetch(url, {credentials:'omit', signal:AbortSignal.timeout(15000)});
     if (!response.ok) throw Error('Facebook feed unavailable');
-    return normalize(await response.json());
+    return normalize(await response.json(), allowPagePosts);
   }
 
   async function refreshArchive() {
@@ -138,7 +144,7 @@ window.HOPE_FACEBOOK_NEWS_URL = "https://nabni-alamal-facebook-sync.amjadabushab
     }
   };
 
-  request('/facebook-media/posts.json').then(posts => {
+  request('/facebook-media/posts.json', true).then(posts => {
     for (const post of posts) snapshot.set(post.id, post);
     notify();
   }).catch(() => {});

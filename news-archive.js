@@ -7,6 +7,14 @@ const more=document.getElementById('more');
 const filters=[...document.querySelectorAll('[data-source]')];
 const formatDate=new Intl.DateTimeFormat('ar-PS',{dateStyle:'medium',timeZone:'Asia/Gaza'});
 const pageSize=12;
+const recentStories=fetch('/facebook-media/posts.json', {signal:AbortSignal.timeout(8000)})
+  .then(response=>response.ok?response.json():null)
+  .then(payload=>(payload?.posts||[]).filter(post=>/^facebook-embed-\d+$/.test(post.id))
+    .map(post=>({
+      id:post.id, title:post.title, body:post.message, published_at:post.created_time,
+      source_url:post.permalink_url, media:[{kind:'image',url:post.full_picture}], pageLink:true
+    })))
+  .catch(()=>[]);
 let source='all', offset=0, run=0;
 
 
@@ -20,9 +28,12 @@ const galleryPrevious=document.getElementById('galleryPrevious');
 const galleryNext=document.getElementById('galleryNext');
 let galleryPhotos=[], galleryIndex=0, galleryStory='', galleryTrigger=null, touchX=null;
 function photoLabel(title,index){return (title||'صورة الخبر')+' — الصورة '+(index+1);}
+function mediaUrl(path){
+  return path.startsWith('/facebook-media/')?path:projectOrigin+path;
+}
 function savedImage(file,title,index){
   const image=document.createElement('img');
-  image.src=projectOrigin+file.url;
+  image.src=mediaUrl(file.url);
   image.alt=photoLabel(title,index);
   image.loading='lazy';
   image.decoding='async';
@@ -32,7 +43,7 @@ function displayPhoto(index){
   if(!galleryPhotos.length)return;
   galleryIndex=Math.max(0,Math.min(index,galleryPhotos.length-1));
   galleryError.hidden=true;
-  galleryImage.src=projectOrigin+galleryPhotos[galleryIndex].url;
+  galleryImage.src=mediaUrl(galleryPhotos[galleryIndex].url);
   galleryImage.alt=photoLabel(galleryStory,galleryIndex);
   galleryCounter.textContent='الصورة '+(galleryIndex+1)+' من '+galleryPhotos.length;
   galleryPrevious.disabled=galleryIndex===0;
@@ -106,7 +117,8 @@ function archivedCard(story){
   date.textContent=formatDate.format(new Date(story.published_at));
   item.append(heading,date);
   const saved=(Array.isArray(story.media)?story.media:[]).filter(file=>typeof file?.url==='string'&&
-    file.url.startsWith('/storage/v1/object/public/hope-news-archive/'));
+    (file.url.startsWith('/storage/v1/object/public/hope-news-archive/') ||
+     (story.pageLink && file.kind==='image' && /^\/facebook-media\/\d+\.webp$/.test(file.url))));
   const images=[...new Map(saved.filter(file=>file.kind==='image').map(file=>[file.url,file])).values()];
   const videos=saved.filter(file=>file.kind==='video');
   if(images.length)item.append(galleryButton(images,story.title,0,true));
@@ -129,7 +141,7 @@ function archivedCard(story){
   const original=new URL(story.source_url);
   if(original.protocol==='https:' && ['engheshamghouf.com','facebook.com','www.facebook.com','m.facebook.com'].includes(original.hostname)){
     link.href=original.href;link.target='_blank';link.rel='noopener noreferrer';
-    link.textContent='المصدر الأصلي ↗';item.append(link);
+    link.textContent=story.pageLink?'صفحة الفريق على فيسبوك ↗':'المصدر الأصلي ↗';item.append(link);
   }
   return item;
 }
@@ -144,14 +156,31 @@ async function load(){
     const response=await fetch(projectOrigin+'/rest/v1/hope_public_news_archive?'+query,{headers:{apikey:archiveApiKey}});
     if(!response.ok)throw Error('Archive unavailable');
     const stories=await response.json();
+    const local=source==='all'||source==='facebook'?await recentStories:[];
     if(run!==current)return;
-    if(offset===0)document.getElementById('archiveFallback')?.setAttribute('hidden','');
-    list.append(...stories.map(archivedCard));
+    if(offset===0){
+      document.getElementById('archiveFallback')?.setAttribute('hidden','');
+      const archivedDates=new Set(stories.map(story=>Date.parse(story.published_at)));
+      const combined=[...stories,...local.filter(story=>!archivedDates.has(Date.parse(story.published_at)))];
+      combined.sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
+      list.replaceChildren(...combined.map(archivedCard));
+    }else{
+      const localDates=new Set(local.map(story=>Date.parse(story.published_at)));
+      list.append(...stories.filter(story=>!localDates.has(Date.parse(story.published_at))).map(archivedCard));
+    }
     offset+=stories.length;
     more.hidden=stories.length<pageSize;
-    statusLine.textContent=offset?'':'لا توجد أخبار محفوظة من هذا المصدر بعد.';
+    statusLine.textContent=list.childElementCount?'':'لا توجد أخبار محفوظة من هذا المصدر بعد.';
   }catch{
-    if(run===current)statusLine.textContent='تعذّر تحميل الأرشيف. حاول تحديث الصفحة.';
+    const local=offset===0 && (source==='all'||source==='facebook')?await recentStories:[];
+    if(run===current){
+      if(local.length){
+        document.getElementById('archiveFallback')?.setAttribute('hidden','');
+        list.replaceChildren(...local.map(archivedCard));
+      }
+      statusLine.textContent=local.length?'تظهر أحدث الأخبار المحفوظة. تعذّر تحميل باقي الأرشيف.':
+        'تعذّر تحميل الأرشيف. حاول تحديث الصفحة.';
+    }
   }finally{
     if(run===current)more.disabled=false;
   }

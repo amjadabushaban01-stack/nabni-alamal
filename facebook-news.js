@@ -72,7 +72,7 @@
     }
     if (featuredTitle && showText) {
       article.append(videoFrame(post, title));
-    } else if (post.video) {
+    } else if (post.video && !post.pageLink) {
       const button = document.createElement('button');
       button.textContent = 'تشغيل الفيديو';
       button.onclick = () => button.replaceWith(videoFrame(post, title || 'فيديو من صفحة المهندس هشام'));
@@ -87,7 +87,7 @@
     link.href = post.permalink_url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = 'عرض المنشور على فيسبوك ↗';
+    link.textContent = post.pageLink ? 'صفحة الفريق على فيسبوك ↗' : 'عرض المنشور على فيسبوك ↗';
     article.append(link);
     return article;
   }
